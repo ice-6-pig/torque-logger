@@ -791,6 +791,24 @@ class SerialWorker(threading.Thread):
             self._clear_t = time.monotonic()
             self._peak_frozen = False
 
+    def _reset_peak_cycle(self, clear=True):
+        """自动化/Cmk 每颗取值后强制复位: 清零仪表并让峰值从 0 重新累计。
+
+        必须无条件执行(不受"记入后自动清零"开关影响), 否则下一颗会直接沿用
+        上一颗的峰值, 表现为连续几颗数值完全一样且偏低。"""
+        self.peak_seen = 0.0
+        self._pk_rise_t = 0.0
+        self._after_clear = True
+        self._clear_t = time.monotonic()
+        self._peak_frozen = False
+        self.record_mute = False
+        self._low_seen = True
+        self._cap_active = False
+        self._cap_max = None
+        self._last_record_t = time.monotonic()
+        if clear and self.connected:
+            self._reset_meter(log=False)
+
     def record_from_controller(self, ctrl_torque=None):
         """控制器拧紧 OK 时触发: 开一个短采样窗口, 窗口内取"停止上升"后的最大值再记录。
 
@@ -1187,7 +1205,7 @@ class SerialWorker(threading.Thread):
             self._peak_frozen = False
             self._last_record_t = time.monotonic()
         elif cmd == "record_value":
-            # 引擎取到本颗最终峰值后调用: 记入表格/历史, 并按 auto_clear 清零仪表
+            # 引擎取到本颗最终峰值后调用: 记入表格/历史, 然后强制清零并重新累计
             try:
                 nm = float(args[0])
             except (TypeError, ValueError, IndexError):
@@ -1198,10 +1216,12 @@ class SerialWorker(threading.Thread):
             if disp <= self.cfg["trigger_level"]:
                 self._log(f"本颗峰值 {disp:.3f} {self.cfg['display_unit']} "
                           f"低于触发值, 未记入")
+                self._reset_peak_cycle()
                 return
             note = str(args[1]) if len(args) > 1 and args[1] is not None else ""
             self._do_record(disp, note)
             self._low_seen = True
+            self._reset_peak_cycle()
         elif cmd == "set_mode":
             self.cfg["meter_mode"] = args[0]
             if self.connected:
@@ -1231,20 +1251,16 @@ class SerialWorker(threading.Thread):
             if val <= self.cfg["trigger_level"]:
                 self._log(f"Cmk 本颗峰值 {val:.3f} {self.cfg['display_unit']} "
                           f"低于触发值, 未记入")
+                self._reset_peak_cycle()
                 return
             note = str(args[0]) if args and args[0] is not None else ""
             self._do_record(val, note)
             self._low_seen = True
+            self._reset_peak_cycle()
         elif cmd == "new_screw":
-            # 新的一颗开始拧紧: 解除静默/冻结, 峰值从 0 重新累计
-            self.record_mute = False
-            self._peak_frozen = False
-            self.peak_seen = 0.0
-            self._pk_rise_t = 0.0
-            self._low_seen = True
+            # 新的一颗开始拧紧: 解除静默/冻结, 峰值从 0 重新累计(仪表上一颗已清零)
+            self._reset_peak_cycle(clear=False)
             self._after_clear = False
-            self._cap_active = False
-            self._cap_max = None
         elif cmd == "manual_record":
             val = self.peak_seen if self.peak_seen else (self._last_value or 0.0)
             disp = convert(val, self._meter_unit, self.cfg["display_unit"])
