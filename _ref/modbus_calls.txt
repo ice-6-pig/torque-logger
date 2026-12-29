@@ -1,0 +1,249 @@
+﻿SmartWorkStation.LibATF6000.ATF6000Client/<ChangePSet>d__45
+    IL_00aa: ldfld System.Int16 SmartWorkStation.LibATF6000.ATF6000Client/<ChangePSet>d__45::pSet | IL_00af: ldloca.s V_3 | IL_00b1: initobj System.Threading.CancellationToken | IL_00b7: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<GetFactor>d__55
+    IL_0089: ldc.i4.2 | IL_008a: ldloca.s V_7 | IL_008c: initobj System.Threading.CancellationToken | IL_0092: ldloc.s V_7
+    CALL:ReadHoldingRegistersAsync(System.Byte,Sy
+artWorkStation.LibATF6000.ATF6000Client/<GetPSetConfig>d__48
+    IL_00bf: ldc.i4.1 | IL_00c0: ldloca.s V_6 | IL_00c2: initobj System.Threading.CancellationToken | IL_00c8: ldloc.s V_6
+    CALL:ReadHoldingRegistersAsync(System.Byte,Sy
+artWorkStation.LibATF6000.ATF6000Client/<GetPSetConfig>d__48
+    IL_0146: ldfld System.Int16 SmartWorkStation.LibATF6000.ATF6000Client/<GetPSetConfig>d__48::pSet | IL_014b: ldloca.s V_6 | IL_014d: initobj System.Threading.CancellationToken | IL_0153: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<GetPSetConfig>d__48
+    IL_022d: ldfld System.Int16 SmartWorkStation.LibATF6000.ATF6000Client/<GetPSetConfig>d__48::<originalPSet>5__2 | IL_0232: ldloca.s V_6 | IL_0234: initobj System.Threading.CancellationToken | IL_023a: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+rtWorkStation.LibATF6000.ATF6000Client/<GetPSetConfigs>d__46
+    IL_00f5: ldc.i4.1 | IL_00f6: ldloca.s V_6 | IL_00f8: initobj System.Threading.CancellationToken | IL_00fe: ldloc.s V_6
+    CALL:ReadHoldingRegistersAsync(System.Byte,Sy
+rtWorkStation.LibATF6000.ATF6000Client/<GetPSetConfigs>d__46
+    IL_024f: ldfld System.Int16 SmartWorkStation.LibATF6000.ATF6000Client/<GetPSetConfigs>d__46::<originalPSet>5__2 | IL_0254: ldloca.s V_6 | IL_0256: initobj System.Threading.CancellationToken | IL_025c: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<Lock>d__60
+    IL_008e: ldc.i4.2 | IL_008f: ldloca.s V_3 | IL_0091: initobj System.Threading.CancellationToken | IL_0097: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<Lock>d__60
+    IL_00fb: ldc.i4.0 | IL_00fc: ldloca.s V_3 | IL_00fe: initobj System.Threading.CancellationToken | IL_0104: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<ReadCurveData>d__40
+    IL_0171: ldc.i4.0 | IL_0172: ldloca.s V_8 | IL_0174: initobj System.Threading.CancellationToken | IL_017a: ldloc.s V_8
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<ReadCurveData>d__40
+    IL_0332: ldfld System.UInt16 SmartWorkStation.LibATF6000.ATF6000Client/<ReadCurveData>d__40::<takeCount>5__10 | IL_0337: ldloca.s V_8 | IL_0339: initobj System.Threading.CancellationToken | IL_033f: ldloc.s V_8
+    CALL:ReadInputRegistersAsync(System.Byte,Syst
+artWorkStation.LibATF6000.ATF6000Client/<ReadCurveData>d__40
+    IL_0412: ldfld System.UInt16 SmartWorkStation.LibATF6000.ATF6000Client/<ReadCurveData>d__40::<takeCount>5__10 | IL_0417: ldloca.s V_8 | IL_0419: initobj System.Threading.CancellationToken | IL_041f: ldloc.s V_8
+    CALL:ReadInputRegistersAsync(System.Byte,Syst
+artWorkStation.LibATF6000.ATF6000Client/<ReadCurveData>d__40
+    IL_04f2: ldfld System.UInt16 SmartWorkStation.LibATF6000.ATF6000Client/<ReadCurveData>d__40::<takeCount>5__10 | IL_04f7: ldloca.s V_8 | IL_04f9: initobj System.Threading.CancellationToken | IL_04ff: ldloc.s V_8
+    CALL:ReadInputRegistersAsync(System.Byte,Syst
+artWorkStation.LibATF6000.ATF6000Client/<ReadCurveData>d__40
+    IL_06b4: ldc.i4.0 | IL_06b5: ldloca.s V_8 | IL_06b7: initobj System.Threading.CancellationToken | IL_06bd: ldloc.s V_8
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<ReadCurveStatus>d__41
+    IL_001d: ldc.i4.7 | IL_001e: ldloca.s V_11 | IL_0020: initobj System.Threading.CancellationToken | IL_0026: ldloc.s V_11
+    CALL:ReadHoldingRegistersAsync(System.Byte,Sy
+rtWorkStation.LibATF6000.ATF6000Client/<ReadPSetConfig>d__47
+    IL_002d: ldfld System.Int16 SmartWorkStation.LibATF6000.ATF6000Client/<ReadPSetConfig>d__47::pSet | IL_0032: ldloca.s V_32 | IL_0034: initobj System.Threading.CancellationToken | IL_003a: ldloc.s V_32
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+rtWorkStation.LibATF6000.ATF6000Client/<ReadPSetConfig>d__47
+    IL_00a5: ldc.i4.s 122 | IL_00a7: ldloca.s V_32 | IL_00a9: initobj System.Threading.CancellationToken | IL_00af: ldloc.s V_32
+    CALL:ReadHoldingRegistersAsync(System.Byte,Sy
+rtWorkStation.LibATF6000.ATF6000Client/<ReadPSetConfig>d__47
+    IL_0188: ldc.i4.s 44 | IL_018a: ldloca.s V_32 | IL_018c: initobj System.Threading.CancellationToken | IL_0192: ldloc.s V_32
+    CALL:ReadHoldingRegistersAsync(System.Byte,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<ReadRecord>d__42
+    IL_008c: ldc.i4.s 16 | IL_008e: ldloca.s V_15 | IL_0090: initobj System.Threading.CancellationToken | IL_0096: ldloc.s V_15
+    CALL:ReadHoldingRegistersAsync(System.Byte,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<ReadStatus>d__39
+    IL_0088: ldc.i4.s 64 | IL_008a: ldloca.s V_27 | IL_008c: initobj System.Threading.CancellationToken | IL_0092: ldloc.s V_27
+    CALL:ReadHoldingRegistersAsync(System.Byte,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<SetFactor>d__54
+    IL_008f: ldfld System.UInt16 SmartWorkStation.LibATF6000.ATF6000Client/<SetFactor>d__54::kp | IL_0094: ldloca.s V_3 | IL_0096: initobj System.Threading.CancellationToken | IL_009c: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<SetFactor>d__54
+    IL_0101: ldfld System.Int16 SmartWorkStation.LibATF6000.ATF6000Client/<SetFactor>d__54::b | IL_0106: ldloca.s V_3 | IL_0108: initobj System.Threading.CancellationToken | IL_010e: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<SetPSetConfig>d__50
+    IL_0099: ldc.i4.1 | IL_009a: ldloca.s V_5 | IL_009c: initobj System.Threading.CancellationToken | IL_00a2: ldloc.s V_5
+    CALL:ReadHoldingRegistersAsync(System.Byte,Sy
+artWorkStation.LibATF6000.ATF6000Client/<SetPSetConfig>d__50
+    IL_0120: ldfld System.Int16 SmartWorkStation.LibATF6000.ATF6000Client/<SetPSetConfig>d__50::pSet | IL_0125: ldloca.s V_5 | IL_0127: initobj System.Threading.CancellationToken | IL_012d: ldloc.s V_5
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<SetPSetConfig>d__50
+    IL_01fd: ldfld System.Int16 SmartWorkStation.LibATF6000.ATF6000Client/<SetPSetConfig>d__50::<originalPSet>5__2 | IL_0202: ldloca.s V_5 | IL_0204: initobj System.Threading.CancellationToken | IL_020a: ldloc.s V_5
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<SetTime>d__59
+    IL_00a4: conv.i2 | IL_00a5: ldloca.s V_3 | IL_00a7: initobj System.Threading.CancellationToken | IL_00ad: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<SetTime>d__59
+    IL_0117: conv.i2 | IL_0118: ldloca.s V_3 | IL_011a: initobj System.Threading.CancellationToken | IL_0120: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<SetTime>d__59
+    IL_018a: conv.i2 | IL_018b: ldloca.s V_3 | IL_018d: initobj System.Threading.CancellationToken | IL_0193: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<SetTime>d__59
+    IL_01fd: conv.i2 | IL_01fe: ldloca.s V_3 | IL_0200: initobj System.Threading.CancellationToken | IL_0206: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<SetTime>d__59
+    IL_0270: conv.i2 | IL_0271: ldloca.s V_3 | IL_0273: initobj System.Threading.CancellationToken | IL_0279: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<SetTime>d__59
+    IL_02e3: conv.i2 | IL_02e4: ldloca.s V_3 | IL_02e6: initobj System.Threading.CancellationToken | IL_02ec: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+Station.LibATF6000.ATF6000Client/<StartReverseScrewing>d__57
+    IL_00e5: ldc.i4.1 | IL_00e6: ldloca.s V_6 | IL_00e8: initobj System.Threading.CancellationToken | IL_00ee: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+Station.LibATF6000.ATF6000Client/<StartReverseScrewing>d__57
+    IL_0153: ldc.i4.1 | IL_0154: ldloca.s V_6 | IL_0156: initobj System.Threading.CancellationToken | IL_015c: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+Station.LibATF6000.ATF6000Client/<StartReverseScrewing>d__57
+    IL_01c1: ldc.i4.1 | IL_01c2: ldloca.s V_6 | IL_01c4: initobj System.Threading.CancellationToken | IL_01ca: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<StartScrewing>d__56
+    IL_00e5: ldc.i4.1 | IL_00e6: ldloca.s V_6 | IL_00e8: initobj System.Threading.CancellationToken | IL_00ee: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<StartScrewing>d__56
+    IL_0153: ldc.i4.0 | IL_0154: ldloca.s V_6 | IL_0156: initobj System.Threading.CancellationToken | IL_015c: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<StartScrewing>d__56
+    IL_01c1: ldc.i4.1 | IL_01c2: ldloca.s V_6 | IL_01c4: initobj System.Threading.CancellationToken | IL_01ca: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+martWorkStation.LibATF6000.ATF6000Client/<StopScrewing>d__58
+    IL_008e: ldc.i4.0 | IL_008f: ldloca.s V_3 | IL_0091: initobj System.Threading.CancellationToken | IL_0097: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+martWorkStation.LibATF6000.ATF6000Client/<StopScrewing>d__58
+    IL_00fb: ldc.i4.0 | IL_00fc: ldloca.s V_3 | IL_00fe: initobj System.Threading.CancellationToken | IL_0104: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<Unlock>d__61
+    IL_008e: ldc.i4.2 | IL_008f: ldloca.s V_3 | IL_0091: initobj System.Threading.CancellationToken | IL_0097: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+SmartWorkStation.LibATF6000.ATF6000Client/<Unlock>d__61
+    IL_00fb: ldc.i4.1 | IL_00fc: ldloca.s V_3 | IL_00fe: initobj System.Threading.CancellationToken | IL_0104: ldloc.3
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0708: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_LoosenStep1Circles() | IL_070d: ldloca.s V_6 | IL_070f: initobj System.Threading.CancellationToken | IL_0715: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_078b: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_LoosenStep1Speed() | IL_0790: ldloca.s V_6 | IL_0792: initobj System.Threading.CancellationToken | IL_0798: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_080e: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_LoosenStep2Circles() | IL_0813: ldloca.s V_6 | IL_0815: initobj System.Threading.CancellationToken | IL_081b: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0891: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_LoosenStep2Speed() | IL_0896: ldloca.s V_6 | IL_0898: initobj System.Threading.CancellationToken | IL_089e: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0914: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_LoosenStep3Circles() | IL_0919: ldloca.s V_6 | IL_091b: initobj System.Threading.CancellationToken | IL_0921: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0997: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_LoosenStep3Speed() | IL_099c: ldloca.s V_6 | IL_099e: initobj System.Threading.CancellationToken | IL_09a4: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0a1b: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_LoosenMaxDuration() | IL_0a20: ldloca.s V_6 | IL_0a22: initobj System.Threading.CancellationToken | IL_0a28: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0a9f: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_LoosenMaxTorque() | IL_0aa4: ldloca.s V_6 | IL_0aa6: initobj System.Threading.CancellationToken | IL_0aac: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0b23: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_LoosenFreeSpeed() | IL_0b28: ldloca.s V_6 | IL_0b2a: initobj System.Threading.CancellationToken | IL_0b30: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0ba7: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_LoosenAccelerationTime() | IL_0bac: ldloca.s V_6 | IL_0bae: initobj System.Threading.CancellationToken | IL_0bb4: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0c2b: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_LoosenDecelerationTime() | IL_0c30: ldloca.s V_6 | IL_0c32: initobj System.Threading.CancellationToken | IL_0c38: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0caf: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_FreeTorque() | IL_0cb4: ldloca.s V_6 | IL_0cb6: initobj System.Threading.CancellationToken | IL_0cbc: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0d33: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_FreeSpeed() | IL_0d38: ldloca.s V_6 | IL_0d3a: initobj System.Threading.CancellationToken | IL_0d40: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0db7: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_AllowTrafficTime() | IL_0dbc: ldloca.s V_6 | IL_0dbe: initobj System.Threading.CancellationToken | IL_0dc4: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0e3b: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_LoosenDirection() | IL_0e40: ldloca.s V_6 | IL_0e42: initobj System.Threading.CancellationToken | IL_0e48: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0ebf: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_FreeDirection() | IL_0ec4: ldloca.s V_6 | IL_0ec6: initobj System.Threading.CancellationToken | IL_0ecc: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0f43: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_TorqueIndemnity() | IL_0f48: ldloca.s V_6 | IL_0f4a: initobj System.Threading.CancellationToken | IL_0f50: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_0fc7: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_FrictionIndemnity() | IL_0fcc: ldloca.s V_6 | IL_0fce: initobj System.Threading.CancellationToken | IL_0fd4: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_104b: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_FreeCurrentMean() | IL_1050: ldloca.s V_6 | IL_1052: initobj System.Threading.CancellationToken | IL_1058: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_10cf: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_TorqueOutputCorrection() | IL_10d4: ldloca.s V_6 | IL_10d6: initobj System.Threading.CancellationToken | IL_10dc: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_1153: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_FloatingHeightCircles() | IL_1158: ldloca.s V_6 | IL_115a: initobj System.Threading.CancellationToken | IL_1160: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_11d7: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_SlidingToothCircles() | IL_11dc: ldloca.s V_6 | IL_11de: initobj System.Threading.CancellationToken | IL_11e4: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_125b: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_FloatingHeightDetectionSwitch() | IL_1260: ldloca.s V_6 | IL_1262: initobj System.Threading.CancellationToken | IL_1268: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_12df: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_SlidingToothDetectionSwitch() | IL_12e4: ldloca.s V_6 | IL_12e6: initobj System.Threading.CancellationToken | IL_12ec: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+tWorkStation.LibATF6000.ATF6000Client/<WritePSetConfig>d__51
+    IL_1363: callvirt System.UInt16 SmartWorkStation.LibATF6000.PSetConfig::get_ScrewDirectionSetting() | IL_1368: ldloca.s V_6 | IL_136a: initobj System.Threading.CancellationToken | IL_1370: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_0324: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_Torque() | IL_0329: ldloca.s V_6 | IL_032b: initobj System.Threading.CancellationToken | IL_0331: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_03ae: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_Speed() | IL_03b3: ldloca.s V_6 | IL_03b5: initobj System.Threading.CancellationToken | IL_03bb: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_0438: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_Angle() | IL_043d: ldloca.s V_6 | IL_043f: initobj System.Threading.CancellationToken | IL_0445: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_04c2: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_UpperTorque() | IL_04c7: ldloca.s V_6 | IL_04c9: initobj System.Threading.CancellationToken | IL_04cf: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_054c: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_LowerTorque() | IL_0551: ldloca.s V_6 | IL_0553: initobj System.Threading.CancellationToken | IL_0559: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_05d6: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_UpperTime() | IL_05db: ldloca.s V_6 | IL_05dd: initobj System.Threading.CancellationToken | IL_05e3: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_0660: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_LowerTime() | IL_0665: ldloca.s V_6 | IL_0667: initobj System.Threading.CancellationToken | IL_066d: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_06ea: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_UpperAngle() | IL_06ef: ldloca.s V_6 | IL_06f1: initobj System.Threading.CancellationToken | IL_06f7: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_0774: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_LowerAngle() | IL_0779: ldloca.s V_6 | IL_077b: initobj System.Threading.CancellationToken | IL_0781: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_07fe: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_StartTorque() | IL_0803: ldloca.s V_6 | IL_0805: initobj System.Threading.CancellationToken | IL_080b: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_0889: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_Duration() | IL_088e: ldloca.s V_6 | IL_0890: initobj System.Threading.CancellationToken | IL_0896: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_0914: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_AccelerateTime() | IL_0919: ldloca.s V_6 | IL_091b: initobj System.Threading.CancellationToken | IL_0921: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_099f: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_DecelerateTime() | IL_09a4: ldloca.s V_6 | IL_09a6: initobj System.Threading.CancellationToken | IL_09ac: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_0a2a: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_TightenMode() | IL_0a2f: ldloca.s V_6 | IL_0a31: initobj System.Threading.CancellationToken | IL_0a37: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_0ab5: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_TightenDirection() | IL_0aba: ldloca.s V_6 | IL_0abc: initobj System.Threading.CancellationToken | IL_0ac2: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_0b40: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_PriorityMode() | IL_0b45: ldloca.s V_6 | IL_0b47: initobj System.Threading.CancellationToken | IL_0b4d: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy
+artWorkStation.LibATF6000.ATF6000Client/<WritePSetStep>d__52
+    IL_0bcb: callvirt System.Int16 SmartWorkStation.LibATF6000.PSetStep::get_QuickSwitch() | IL_0bd0: ldloca.s V_6 | IL_0bd2: initobj System.Threading.CancellationToken | IL_0bd8: ldloc.s V_6
+    CALL:WriteSingleRegisterAsync(System.Int32,Sy

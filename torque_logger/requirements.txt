@@ -1,0 +1,4 @@
+pyserial>=3.5
+openpyxl>=3.1
+pymodbus>=3.6
+matplotlib>=3.7

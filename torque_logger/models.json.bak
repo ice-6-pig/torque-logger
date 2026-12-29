@@ -1,0 +1,26 @@
+{
+ "version": 9,
+ "series": [
+  "AF",
+  "AR",
+  "EH",
+  "AP",
+  "BP",
+  "MLC",
+  "测试系列",
+  "测试"
+ ],
+ "models": [
+  {
+   "series": "测试",
+   "name": "TEST-M",
+   "code": "1",
+   "min_torque": 0.2,
+   "max_torque": 1.8,
+   "speed": 0,
+   "pole_pairs": 2,
+   "gear_ratio": 1.0,
+   "accuracy_pct": 5.0
+  }
+ ]
+}

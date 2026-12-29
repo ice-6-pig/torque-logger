@@ -1,0 +1,40 @@
+# 旧版本快照目录(本身已是备份, 不重复入库)
+_bak_*/
+torque_logger_bak_*/
+
+# 构建产物 / 打包中间文件
+build/
+build_fix/
+dist/
+*.spec
+*.exe
+*.pkg
+*.pyz
+*.toc
+*.nupkg
+*.dll
+
+# 运行数据与日志(每次测试生成, 不进仓库)
+torque_logger/runs/
+torque_logger/history/
+torque_logger/logs/
+*.log
+*.jsonl
+*.csv
+
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# 本机配置(串口/网络等与机器绑定)
+torque_logger/torque_logger_config.json
+
+# 压缩包与临时文件
+*.zip
+*.7z
+Thumbs.db
+desktop.ini
+~$*
