@@ -1221,6 +1221,30 @@ class SerialWorker(threading.Thread):
                 self.set_meter_unit(target)
         elif cmd == "record_on_ok":
             self.record_from_controller(args[0] if args else None)
+        elif cmd == "record_peak_now":
+            # Cmk: 拧松结束后直接取仪表锁存的峰值(不再开采样窗口), 记入后清零;
+            # 这样读到的一定是拧紧峰值, 不会混入拧松(反转)时的数据
+            val = self.peak_seen
+            if val <= 0:
+                val = convert(self._last_value or 0.0, self._meter_unit,
+                              self.cfg["display_unit"]) or 0.0
+            if val <= self.cfg["trigger_level"]:
+                self._log(f"Cmk 本颗峰值 {val:.3f} {self.cfg['display_unit']} "
+                          f"低于触发值, 未记入")
+                return
+            note = str(args[0]) if args and args[0] is not None else ""
+            self._do_record(val, note)
+            self._low_seen = True
+        elif cmd == "new_screw":
+            # 新的一颗开始拧紧: 解除静默/冻结, 峰值从 0 重新累计
+            self.record_mute = False
+            self._peak_frozen = False
+            self.peak_seen = 0.0
+            self._pk_rise_t = 0.0
+            self._low_seen = True
+            self._after_clear = False
+            self._cap_active = False
+            self._cap_max = None
         elif cmd == "manual_record":
             val = self.peak_seen if self.peak_seen else (self._last_value or 0.0)
             disp = convert(val, self._meter_unit, self.cfg["display_unit"])
@@ -1236,6 +1260,8 @@ class SerialWorker(threading.Thread):
                 self._pk_rise_t = 0.0
                 self._after_clear = True
                 self._clear_t = time.monotonic()
+                self._peak_frozen = False
+                self.record_mute = False
                 self._last_record_t = time.monotonic()
             self._log("自动记录: " + ("开" if self.rec_enabled else "关"))
         elif cmd == "set_cmk_mode":
@@ -2375,9 +2401,20 @@ class Workbench(ttk.Frame):
             self._cmk_on_engine(kind, msg[1] if len(msg) > 1 else {})
             return
         if kind == "cmk_fasten_start":
-            # 新的一颗开始拧紧: 清掉上一次的 OK 边沿, 保证本颗只采一次
+            # 新的一颗开始拧紧: 清掉上一次的 OK 边沿, 保证本颗只采一次;
+            # 同时让仪表侧峰值从 0 重新累计(解除上一次的静默/冻结)
             if self._cmk_locked:
                 self._lock_ok_prev = False
+                self.worker.send_cmd("new_screw")
+            return
+        if kind == "cmk_read_peak":
+            # 拧松结束: 此时仪表峰值保持里锁存的就是拧紧峰值, 取它并清零,
+            # 然后才开始下一颗(顺序与老化测试一致)
+            d = msg[1] if len(msg) > 1 and isinstance(msg[1], dict) else {}
+            if self._cmk_locked and self.worker.meter_online():
+                tq = d.get("torque_nm")
+                note = f"控制器 {float(tq):.3f} N.m" if tq else ""
+                self.worker.send_cmd("record_peak_now", note)
             return
         if kind == "ctrl_status":
             if hasattr(self, "controller_tab"):

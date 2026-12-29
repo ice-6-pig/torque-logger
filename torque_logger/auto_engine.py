@@ -1057,7 +1057,10 @@ class TestEngine(threading.Thread):
                             continue
                         if now - last_emit >= 0.1:
                             last_emit = now
-                            self._emit("ctrl_status", st)
+                            st_cap = dict(st)
+                            # 拧紧阶段不在 OK 边沿取值: 由主程序在拧松结束后统一取峰值
+                            st_cap["cmk_no_cap"] = True
+                            self._emit("ctrl_status", st_cap)
                         if state == 2 and alarm == 0:
                             ok = True
                             break
@@ -1079,6 +1082,8 @@ class TestEngine(threading.Thread):
                               + (f" 控制器扭矩={torque:.4f} N.m" if torque else ""))
                     self._emit("cmk_progress", {"done": done, "total": count,
                                                 "phase": f"第 {n} 颗：拧松中…"})
+                    # 拧松阶段仪表数据不参与峰值累计(反转不是测试扭矩)
+                    self._meter_mute(True)
                     self.client.start(program=program, direction=1)
                     end = time.monotonic() + rev
                     while time.monotonic() < end:
@@ -1089,7 +1094,11 @@ class TestEngine(threading.Thread):
                         self._emit("ctrl_status", st2)
                         time.sleep(0.12)
                     self._safe_stop_machine()
+                    # 拧松结束: 解除静默并冻结峰值, 让主程序读取并清零
+                    self._meter_mute(False)
                     need_reverse = False
+                    if ok:
+                        self._emit("cmk_read_peak", {"n": done, "torque_nm": torque})
                     self._cmk_wait(gap)
                 except StopRun:
                     raise
@@ -1112,6 +1121,7 @@ class TestEngine(threading.Thread):
             # 停止前收尾: 若本次已开始拧紧但还没拧松, 先补做一次拧松
             if need_reverse and not self._stop and self.connected:
                 self._cmk_reverse_safe(program, rev)
+            self._meter_mute(False)
             self._safe_stop_machine()
             self._emit("cmk_stopped", {"done": done})
             self._log(f"Cmk 自动采集已停止 (已完成 {done} 颗)")
@@ -1121,6 +1131,7 @@ class TestEngine(threading.Thread):
                     self._cmk_reverse_safe(program, rev)
                 except Exception:
                     pass
+            self._meter_mute(False)
             self._safe_stop_machine()
             self._emit("cmk_error", {"message": str(e), "done": done})
             self._log(f"Cmk 自动采集异常: {e}")
