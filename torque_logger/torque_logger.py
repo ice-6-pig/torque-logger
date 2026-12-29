@@ -774,6 +774,7 @@ class SerialWorker(threading.Thread):
             "judge": judge,
             "note": note,
             "ncm": round(ncm, 3) if ncm is not None else None,
+            "no_feed": bool(getattr(self, "_no_echo", False)),
         }
         # Cmk 独占测试时, 记录只送到 Cmk 页面, 不进入扭矩记录表
         self.msg_q.put(("cmk_record" if self.cmk_mode else "record", row))
@@ -790,6 +791,7 @@ class SerialWorker(threading.Thread):
             self._after_clear = True
             self._clear_t = time.monotonic()
             self._peak_frozen = False
+        self._no_echo = False
 
     def _reset_peak_cycle(self, clear=True):
         """自动化/Cmk 每颗取值后强制复位: 清零仪表并让峰值从 0 重新累计。
@@ -1219,9 +1221,11 @@ class SerialWorker(threading.Thread):
                 self._reset_peak_cycle()
                 return
             note = str(args[1]) if len(args) > 1 and args[1] is not None else ""
+            self._no_echo = True          # 这一条不再回灌给引擎(否则下一颗会读到上一颗的值)
             self._do_record(disp, note)
             self._low_seen = True
-            self._reset_peak_cycle()
+            # _do_record 在"自动清零"开启时已清零过, 这里不再重复发清零(避免仪表响两声)
+            self._reset_peak_cycle(clear=not self.cfg.get("auto_clear"))
         elif cmd == "set_mode":
             self.cfg["meter_mode"] = args[0]
             if self.connected:
@@ -1254,9 +1258,10 @@ class SerialWorker(threading.Thread):
                 self._reset_peak_cycle()
                 return
             note = str(args[0]) if args and args[0] is not None else ""
+            self._no_echo = True          # Cmk 记录不回灌给引擎
             self._do_record(val, note)
             self._low_seen = True
-            self._reset_peak_cycle()
+            self._reset_peak_cycle(clear=not self.cfg.get("auto_clear"))
         elif cmd == "new_screw":
             # 新的一颗开始拧紧: 解除静默/冻结, 峰值从 0 重新累计(仪表上一颗已清零)
             self._reset_peak_cycle(clear=False)
@@ -2587,7 +2592,9 @@ class Workbench(ttk.Frame):
                     self._ctrl_ok_on_disconnect("扭矩测试仪")
         elif kind == "record":
             self._add_record(msg[1])
-            self.engine.feed_meter(msg[1])
+            # 自动化/Cmk 自己取到的记录不回灌给引擎, 否则下一颗会读到上一颗的值
+            if not (isinstance(msg[1], dict) and msg[1].get("no_feed")):
+                self.engine.feed_meter(msg[1])
         elif kind == "cmk_record":
             self._cmk_on_sample(msg[1])
         elif kind == "log":
