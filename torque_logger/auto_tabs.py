@@ -144,11 +144,17 @@ def ask_admin(parent, action):
 
 def ask_choice(parent, title, text, options):
     """三选一弹框(如 仪表未连接: 离线继续 / 等仪表 / 取消)。
-    options=[(按钮文字, 返回值)]; 返回所选返回值, 直接关闭窗口返回 None。"""
+    options=[(按钮文字, 返回值)]; 返回所选返回值, 直接关闭窗口返回 None。
+    注意: 弹框必须挂在调用它的窗口上(如自动化测试窗口), 否则会被那个窗口
+    盖住看不到, 表现为"点了没反应"。"""
     root = _app_root(parent)
-    top = tk.Toplevel(root)
+    try:
+        owner = parent.winfo_toplevel() if hasattr(parent, "winfo_toplevel") else root
+    except Exception:
+        owner = root
+    top = tk.Toplevel(owner)
     top.title(title)
-    top.transient(root)
+    top.transient(owner)
     top.resizable(False, False)
     ttk.Label(top, text=text, justify="left",
               wraplength=560).pack(anchor="w", padx=16, pady=(14, 10))
@@ -165,16 +171,23 @@ def ask_choice(parent, title, text, options):
             side="left", padx=4, ipadx=10, pady=2)
     top.protocol("WM_DELETE_WINDOW", top.destroy)
     top.update_idletasks()
-    # 居中显示在主窗口上
+    # 居中显示在调用它的窗口上, 并临时置顶, 保证不会被父窗口压住
     try:
-        x = root.winfo_rootx() + (root.winfo_width() - top.winfo_width()) // 2
-        y = root.winfo_rooty() + (root.winfo_height() - top.winfo_height()) // 3
+        x = owner.winfo_rootx() + (owner.winfo_width() - top.winfo_width()) // 2
+        y = owner.winfo_rooty() + (owner.winfo_height() - top.winfo_height()) // 3
         top.geometry(f"+{max(0, x)}+{max(0, y)}")
+    except Exception:
+        pass
+    try:
+        top.lift()
+        top.attributes("-topmost", True)
+        top.after(800, lambda: top.winfo_exists()
+                  and top.attributes("-topmost", False))
     except Exception:
         pass
     top.grab_set()
     top.focus_force()
-    root.wait_window(top)
+    owner.wait_window(top)
     return ans["v"]
 
 
@@ -4541,7 +4554,7 @@ class AutoTestTab(ttk.Frame):
 
     def _build(self):
         self.columnconfigure(0, weight=1)
-        self.rowconfigure(1, weight=1)
+        self.rowconfigure(2, weight=1)
         cfg = ttk.LabelFrame(
             self, text="自动化测试参数 (校准/老化目标、次数、时序在测试方案管理的编辑窗口里设置)")
         cfg.grid(row=0, column=0, sticky="ew", padx=6, pady=5)
@@ -4582,6 +4595,8 @@ class AutoTestTab(ttk.Frame):
         self.var_batch = tk.StringVar(value="")
         ttk.Entry(row0, textvariable=self.var_batch, width=20).pack(
             side="left", padx=(0, 8))
+        # 校准开关放在过程信息行(精简界面后其它参数行默认隐藏)
+        self.var_calib = tk.BooleanVar(value=True)
 
         # 第 2 行: 扭矩校准目标 / 校准次数
         row1 = ttk.Frame(cfg)
@@ -4611,11 +4626,6 @@ class AutoTestTab(ttk.Frame):
                                self.var_hold, self.var_rev)):
             ttk.Label(row3, textvariable=v, foreground="#555").pack(
                 side="left", padx=(0 if i == 0 else 18, 0))
-        self.var_calib = tk.BooleanVar(value=True)
-        self.chk_calib = ttk.Checkbutton(
-            row3, text="执行扭矩校准 (关闭=直接老化)",
-            variable=self.var_calib, command=self._on_calib_toggle)
-        self.chk_calib.pack(side="left", padx=(24, 0))
 
         # 第 5 行: 控制器当前程序 / 程序转速读取与修改
         row4 = ttk.Frame(cfg)
@@ -4667,9 +4677,27 @@ class AutoTestTab(ttk.Frame):
         ttk.Label(info, textvariable=self.var_keys, foreground="#0a66c2",
                   font=("Consolas", 10, "bold")).pack(fill="x", pady=(2, 0))
 
+        # 精简界面: 只保留曲线与测试过程信息, 其余参数到「方案与型号」里查看/修改
+        for _w in (row1, row2, row3, row4, info):
+            _w.grid_remove()
+        self.var_mode_text = tk.StringVar(value=FLOW_BOTH)
+        self.var_progress = tk.StringVar(value="就绪")
+        proc = ttk.Frame(self)
+        proc.grid(row=1, column=0, sticky="ew", padx=8, pady=(4, 2))
+        ttk.Label(proc, textvariable=self.var_mode_text, foreground="#0a66c2",
+                  font=("Microsoft YaHei", 12, "bold")).pack(side="left")
+        self.lbl_proc_progress = ttk.Label(
+            proc, textvariable=self.var_progress, foreground="#b45309",
+            font=("Microsoft YaHei", 12, "bold"))
+        self.lbl_proc_progress.pack(side="left", padx=18)
+        self.chk_calib = ttk.Checkbutton(
+            proc, text="执行扭矩校准 (关闭=直接老化)",
+            variable=self.var_calib, command=self._on_calib_toggle)
+        self.chk_calib.pack(side="right", padx=(0, 6))
+
         # 上: 测试过程树 + 对比曲线;  下: 测量明细
         body = ttk.Frame(self)
-        body.grid(row=1, column=0, sticky="nsew", padx=6, pady=2)
+        body.grid(row=2, column=0, sticky="nsew", padx=6, pady=2)
         body.columnconfigure(0, weight=1)
         body.rowconfigure(0, weight=4, minsize=150)
         body.rowconfigure(1, weight=1, minsize=70)
@@ -4736,7 +4764,7 @@ class AutoTestTab(ttk.Frame):
         tsb.pack(side="right", fill="y")
 
         bar = ttk.Frame(self)
-        bar.grid(row=2, column=0, sticky="ew", padx=6, pady=(0, 6))
+        bar.grid(row=3, column=0, sticky="ew", padx=6, pady=(0, 6))
         # 字号放大后一行放不下, 按钮分两行, 避免文字被裁切
         bar_top = ttk.Frame(bar)
         bar_top.pack(fill="x")
@@ -4772,6 +4800,22 @@ class AutoTestTab(ttk.Frame):
         self.btn_fs = ttk.Button(bar_low, text="全屏", width=9,
                                  command=self._toggle_fullscreen)
         self.btn_fs.pack(side="right", padx=2)
+        # 底部进度标签与本页共用同一个进度变量(过程中贴在曲线上方显示)
+        try:
+            self.lbl_proc_progress.configure(textvariable=self.var_progress)
+        except Exception:
+            pass
+        # 底部那行不再重复显示进度(进度已贴在曲线上方), 留空即可
+        try:
+            self.var_blank = tk.StringVar(value="")
+            for w in bar_top.winfo_children():
+                try:
+                    if str(w.cget("textvariable")) == str(self.var_progress):
+                        w.configure(textvariable=self.var_blank)
+                except Exception:
+                    continue
+        except Exception:
+            pass
         self._toggle_table()
 
     def _toggle_fullscreen(self):
@@ -4995,6 +5039,7 @@ class AutoTestTab(ttk.Frame):
         self.var_calib_reps_text.set(
             f"校准次数: 每点 {reps} 颗"
             if self.var_calib.get() else "校准次数: 已关闭")
+        self.var_mode_text.set(FLOW_BOTH if self.var_calib.get() else AGING_LABEL)
         loop_n = (max(1, int(s.get("aging_loop_count", 1) or 1))
                   if s.get("aging_loop_enabled") else 1)
         a_time = s.get("aging_mode", "count") == "time"
@@ -5160,6 +5205,22 @@ class AutoTestTab(ttk.Frame):
         return True
 
     def _start(self):
+        """开始测试: 任何意外都在这里兜底弹出提示。
+        (打包后没有控制台, 若异常发生在界面回调里, 用户只会看到"点了没反应")"""
+        try:
+            self._start_impl()
+        except Exception as e:
+            import traceback
+            tb = traceback.format_exc()
+            try:
+                self.app._append_log("自动化开始失败: " + tb.replace("\n", " | "))
+            except Exception:
+                pass
+            messagebox.showerror(
+                "无法开始测试",
+                f"{type(e).__name__}: {e}\n\n{tb[-1200:]}", parent=self)
+
+    def _start_impl(self):
         if not self._check_sn():
             return
         # 上一轮数据还在(已结束)时自动清空, 避免两次测试混在一起
@@ -5170,18 +5231,21 @@ class AutoTestTab(ttk.Frame):
         s = self._auto_select_station()
         if not s:
             if self._station() is None:
-                messagebox.showwarning("提示", "请先在测试方案管理页新增方案")
+                messagebox.showwarning("提示", "请先在测试方案管理页新增方案",
+                                       parent=self)
             return
         model = station_store.find_model(self.data, s["model"])
         if not model:
-            messagebox.showwarning("提示", "站台绑定的型号不存在, 请到测试方案管理页重新选择")
+            messagebox.showwarning(
+                "提示", "站台绑定的型号不存在, 请到测试方案管理页重新选择",
+                parent=self)
             return
         if str(s.get("protocol", "TCP")).upper() == "RTU":
             if not messagebox.askyesno(
                     "提示",
                     "当前站台使用 485 (USB-485) 连接控制器。\n"
                     "实测 USB-485 与扭矩仪 USB 同时使用会互相冲突, 联动测试可能中断。\n"
-                    "建议控制器改用网口(TCP)。仍要继续吗?"):
+                    "建议控制器改用网口(TCP)。仍要继续吗?", parent=self):
                 return
         # 方案里的「是否需要校验」是唯一基准: 用户没在本页手动改过时,
         # 每次开始前都按方案重新同步一次(方案改了/窗口开着时也不会跑错流程)
@@ -5197,7 +5261,8 @@ class AutoTestTab(ttk.Frame):
         aging_pairs = station_store.parse_target_pairs(s.get("aging_targets"))
         if not aging_pairs:
             messagebox.showwarning(
-                "提示", "站台参数里没有老化目标。\n请到「测试方案管理」页编辑该站台填写, 例如: 2.0:1000")
+                "提示", "站台参数里没有老化目标。\n请到「测试方案管理」页编辑该站台填写, 例如: 2.0:1000",
+                parent=self)
             return
         aging_mode = "time" if s.get("aging_mode") == "time" else "count"
         aging_targets = [t for t, _ in aging_pairs]
@@ -5209,7 +5274,7 @@ class AutoTestTab(ttk.Frame):
                 messagebox.showwarning(
                     "超出型号扭矩范围",
                     f"型号 {model['name']} 只允许 {station_store.torque_range_text(model)}，"
-                    f"目标 {t:g} N.m 超出范围，无法测试。")
+                    f"目标 {t:g} N.m 超出范围，无法测试。", parent=self)
                 return
         # 方案里的电批型号必须与控制器当前读到的型号一致, 否则目标/上下限会写错电批
         live_models = []
@@ -5227,13 +5292,13 @@ class AutoTestTab(ttk.Frame):
             return
         reps = int(s.get("calib_reps", 10) or 10)
         if calib_on and reps <= 0:
-            messagebox.showwarning("提示", "校准次数必须大于 0")
+            messagebox.showwarning("提示", "校准次数必须大于 0", parent=self)
             return
         program = self._target_program()
         if program is None:
             messagebox.showwarning(
                 "提示", "「当前程序优先」需要先连接控制器并读取当前程序。\n"
-                        "请到「电批控制器」页连接后再试。")
+                        "请到「电批控制器」页连接后再试。", parent=self)
             return
         # ---- 扭矩测试仪状态: 未连接 -> 离线模式 / 等仪表 / 取消 ----
         offline = False
@@ -5334,6 +5399,7 @@ class AutoTestTab(ttk.Frame):
         if aging_mode == "time":
             mode_text = f"{mode_text} · 按时间老化"
         self._mode_text = mode_text
+        self.var_mode_text.set(mode_text)
         self._offline = offline
         self.samples = []
         self.summary = None
@@ -5406,6 +5472,9 @@ class AutoTestTab(ttk.Frame):
         self.btn_write_speed.config(state="disabled")
         self.var_progress.set("启动中…")
         self.app.engine.send("start_run", cfg)
+        # 开始后直接跳到该工位的监测画面(单画面), 自动化窗口自动收起,
+        # 测试继续在后台运行; 要停止/暂停再点该工位的「自动化测试」即可。
+        self.after(300, self._jump_to_monitor)
         plan_txt = ""
         if plan:
             plan_txt = (" 校准({}) 点位={} 仪表满量程={:g}N.m".format(
@@ -5417,6 +5486,20 @@ class AutoTestTab(ttk.Frame):
             f"程序={program} 老化目标={aging_targets} 老化次数={counts} "
             f"型号={model['name']}{plan_txt}"
             + (" [离线: 仅控制器扭矩]" if offline else ""))
+
+    def _jump_to_monitor(self):
+        """开始测试后: 主界面跳到该工位的监测单画面, 本窗口收起(测试继续后台运行)"""
+        try:
+            host = getattr(self.app, "host", None)
+            pid = (getattr(self.app, "position", None) or {}).get("id")
+            if host is not None and pid:
+                host.show_monitor_station(pid)
+        except Exception:
+            pass
+        try:
+            self.winfo_toplevel().withdraw()
+        except Exception:
+            pass
 
     def _stop(self):
         self.app.engine.send("stop_run")
@@ -5501,6 +5584,8 @@ class AutoTestTab(ttk.Frame):
             self.var_calib_reps_text.set(
                 f"校准次数: 每点 {int(s.get('calib_reps', 10) or 10)} 颗"
                 if self.var_calib.get() else "校准次数: 已关闭")
+            self.var_mode_text.set(
+                FLOW_BOTH if self.var_calib.get() else AGING_LABEL)
 
     def _toast(self, title, text, ms=6000):
         """非模态提示框: 显示后自动消失, 不抢焦点、不阻塞测试流程"""

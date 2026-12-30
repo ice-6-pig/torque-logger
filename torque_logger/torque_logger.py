@@ -3910,7 +3910,13 @@ class Workbench(ttk.Frame):
         station = dict(station or self.station or {})
         win = getattr(self, "auto_win", None)
         opening = win is None or not win.winfo_exists() or not win.winfo_viewable()
-        if opening:
+        # 测试进行中再次打开(从监测页回来停止/暂停)不再要求录入SN
+        running = False
+        try:
+            running = win is not None and win.winfo_exists() and win.running()
+        except Exception:
+            running = False
+        if opening and not running:
             sn = self._ask_run_sn(station)
             if sn is None:
                 return
@@ -3919,9 +3925,10 @@ class Workbench(ttk.Frame):
             self.auto_tab = self.auto_win.tab
         else:
             self.auto_tab = win.tab
-            if not win.use_station(station):
+            # 测试进行中也要能重新打开窗口(暂停/停止), 此时不切换站台
+            if not running and not win.use_station(station):
                 return
-        if opening:
+        if opening and not running:
             self.auto_tab.var_batch.set(sn)
         self.auto_tab.refresh_stations()
         self.auto_win.show()
@@ -3964,11 +3971,14 @@ class Workbench(ttk.Frame):
 class MonitorTile(tk.Frame):
     """监测墙上的一个工位画面: 工位名 / 方案 / 实时扭矩 / 设备状态 / 自动化进度 / 扭矩走势"""
 
-    def __init__(self, parent, pid, name, on_open=None, on_full=None):
+    def __init__(self, parent, pid, name, on_open=None, on_full=None,
+                 on_pick=None):
         super().__init__(parent, bg=ui.CARD, highlightbackground=ui.BORDER,
                          highlightthickness=1)
         self.pid = pid
         self._on_open = on_open
+        self._on_pick = on_pick
+        self._selected = False
         head = tk.Frame(self, bg=ui.CARD)
         head.pack(fill="x", padx=10, pady=(7, 0))
         self.lbl_dot = tk.Label(head, text="●", bg=ui.CARD, fg="#C3C8D2",
@@ -4006,22 +4016,28 @@ class MonitorTile(tk.Frame):
         self.lbl_run = tk.Label(self, text="", bg=ui.CARD, fg=ui.MUTED,
                                 font=ui.FONT_S, anchor="w", justify="left")
         self.lbl_run.pack(fill="x", padx=10, pady=(0, 6))
-        # 双击画面直接进入该工位
+        # 单击 = 选中该画面(高亮), 双击 = 进入该工位
         for w in (self, head, self.lbl_dot, self.lbl_name, self.lbl_station,
                   self.lbl_val, self.lbl_unit, self.lbl_judge, self.spark,
                   self.lbl_dev, self.lbl_run):
+            w.bind("<Button-1>", self._pick)
             w.bind("<Double-Button-1>", self._open)
+
+    def _pick(self, _evt=None):
+        if callable(self._on_pick):
+            self._on_pick(self.pid)
+
+    def set_selected(self, on):
+        self._selected = bool(on)
+        try:
+            self.configure(highlightbackground=ui.ACCENT if on else ui.BORDER,
+                           highlightthickness=2 if on else 1)
+        except Exception:
+            pass
 
     def _open(self, _evt=None):
         if callable(self._on_open):
             self._on_open(self.pid)
-
-    def set_layout(self, big):
-        """单画面(大字号)与分屏(小字号)用不同字号/走势高度"""
-        self.lbl_val.configure(font=("Consolas", 40 if big else 24, "bold"))
-        self.lbl_name.configure(
-            font=("Microsoft YaHei UI", 14 if big else 11, "bold"))
-        self.spark.configure(height=120 if big else 52)
 
     def update_state(self, name, ov, running, progress, judge, hist):
         self.lbl_name.configure(text=name)
@@ -4077,6 +4093,77 @@ class MonitorTile(tk.Frame):
                       font=("Microsoft YaHei UI", 7))
 
 
+class MonitorDetail(tk.Frame):
+    """单画面: 只看一个工位的测试曲线与过程信息(阶段 / 已测颗数 / 进度)。
+    这是「开始测试后自动跳转」的目标画面, 不再显示大量与测试无关的数据。"""
+
+    def __init__(self, parent, pid, name, on_back=None, on_full=None,
+                 on_open=None):
+        super().__init__(parent, bg=ui.CARD, highlightbackground=ui.BORDER,
+                         highlightthickness=1)
+        self.pid = pid
+        self._on_open = on_open
+        head = tk.Frame(self, bg=ui.CARD)
+        head.pack(fill="x", padx=10, pady=(6, 0))
+        self.lbl_dot = tk.Label(head, text="●", bg=ui.CARD, fg="#C3C8D2",
+                                font=("Microsoft YaHei UI", 9))
+        self.lbl_dot.pack(side="left")
+        self.lbl_name = tk.Label(head, text=name, bg=ui.CARD, fg=ui.TEXT,
+                                 font=("Microsoft YaHei UI", 14, "bold"))
+        self.lbl_name.pack(side="left", padx=(4, 0))
+        self.lbl_station = tk.Label(head, text="", bg=ui.CARD, fg=ui.MUTED,
+                                    font=ui.FONT_S)
+        self.lbl_station.pack(side="left", padx=(12, 0))
+        tk.Button(head, text="进入工位", relief="flat", bd=0, bg=ui.CARD,
+                  fg=ui.ACCENT, cursor="hand2", activebackground=ui.ACCENT_SOFT,
+                  font=("Microsoft YaHei UI", 9),
+                  command=lambda: (on_open and on_open(pid))).pack(
+            side="right", padx=(10, 0))
+        tk.Button(head, text="全屏", relief="flat", bd=0, bg=ui.CARD,
+                  fg=ui.ACCENT, cursor="hand2", activebackground=ui.ACCENT_SOFT,
+                  font=("Microsoft YaHei UI", 9), command=on_full).pack(
+            side="right")
+        # 测试过程信息: 阶段 · 进度 · 已测颗数
+        self.var_proc = tk.StringVar(value="等待开始测试…")
+        tk.Label(self, textvariable=self.var_proc, bg=ui.CARD, fg=ui.WARN,
+                 anchor="w", justify="left",
+                 font=("Microsoft YaHei UI", 12, "bold")).pack(
+            fill="x", padx=10, pady=(4, 0))
+        self.chart = auto_tabs.CompareChart(self, height=320)
+        self.chart.pack(fill="both", expand=True, padx=6, pady=(2, 6))
+        self._sig = None
+
+    def update_state(self, wb, ov, running):
+        self.lbl_name.configure(text=wb.wb_name)
+        self.lbl_station.configure(text=ov.get("station") or "—")
+        mstate = ov.get("mstate") or "未连接"
+        color = (ui.OK if mstate == "在线"
+                 else (ui.WARN if mstate == "通讯中断" else "#C3C8D2"))
+        self.lbl_dot.configure(fg=color)
+        at = getattr(wb, "auto_tab", None)
+        samples, title, mode_txt, prog = [], "", "", ""
+        if at is not None:
+            try:
+                samples = list(getattr(at, "samples", []) or [])
+                title = getattr(at, "_chart_title", "") or ""
+                mode_txt = getattr(at, "_mode_text", "") or ""
+                prog = at.var_progress.get()
+            except Exception:
+                pass
+        parts = [x for x in (mode_txt, prog) if x]
+        if samples:
+            parts.append(f"已测 {len(samples)} 颗")
+        if running:
+            self.var_proc.set("▶ " + " · ".join(parts or ["自动化测试中"]))
+        else:
+            self.var_proc.set(" · ".join(parts) or "就绪")
+        sig = (len(samples), title)
+        if sig != self._sig:
+            self._sig = sig
+            self.chart.set_samples(
+                samples, title=title or f"{wb.wb_name} · 等待开始测试")
+
+
 class MonitorWall(tk.Frame):
     """监测墙: 多工位像监控视频一样同屏显示, 支持 1 / 4 / 6 / 9 分屏与全屏。
     每个画面显示该工位的实时扭矩、设备状态、自动化进度和扭矩走势, 双击进入工位。"""
@@ -4118,6 +4205,14 @@ class MonitorWall(tk.Frame):
         self.body = tk.Frame(self, bg=ui.BG)
         self.body.pack(fill="both", expand=True)
         self.tiles = {}
+        self.detail = None
+        # 单画面时用它选择看哪个工位(多工位也能一键切换)
+        self.lbl_pick = ttk.Label(bar, text="查看工位:")
+        self.var_pick = tk.StringVar(value="")
+        self.cb_pick = ttk.Combobox(bar, textvariable=self.var_pick, width=14,
+                                    state="readonly")
+        self.cb_pick.bind("<<ComboboxSelected>>",
+                          lambda e: self._pick_from_combo())
         self._paint_mode_buttons()
 
     def _paint_mode_buttons(self):
@@ -4163,8 +4258,9 @@ class MonitorWall(tk.Frame):
             self.body.columnconfigure(c, weight=1, uniform="mon")
         for r in range(rows):
             self.body.rowconfigure(r, weight=1, uniform="mon")
+        self.detail = None
         if self.mode == 1:
-            # 单画面: 只显示选中(或第一个)工位, 其它工位不占画面
+            # 单画面: 只看选中(或第一个)工位 —— 显示曲线 + 测试过程信息
             cur = None
             for pid, wb in sts:
                 if pid == self.focus_pid:
@@ -4172,29 +4268,49 @@ class MonitorWall(tk.Frame):
                     break
             if cur is None and sts:
                 cur = sts[0]
-            shown = [cur] if cur else []
+            if cur:
+                pid, wb = cur
+                self.focus_pid = pid
+                self.detail = MonitorDetail(
+                    self.body, pid, wb.wb_name,
+                    on_full=lambda p=pid: self.focus_full(p),
+                    on_open=self._open_station)
+                self.detail.grid(row=0, column=0, sticky="nsew")
+            else:
+                empty = tk.Frame(self.body, bg="#F4F6FA",
+                                 highlightbackground=ui.BORDER,
+                                 highlightthickness=1)
+                tk.Label(empty, text="还没有工位", bg="#F4F6FA", fg="#C3C8D2",
+                         font=("Microsoft YaHei UI", 10)).pack(expand=True)
+                empty.grid(row=0, column=0, sticky="nsew")
         else:
             shown = sts[:self.mode]
-        for i in range(self.mode):
-            r, c = divmod(i, cols)
-            if i < len(shown):
-                pid, wb = shown[i]
-                tile = MonitorTile(self.body, pid, wb.wb_name,
-                                   on_open=self._open_station,
-                                   on_full=lambda p=pid: self.focus_full(p))
-                tile.set_layout(self.mode == 1)
-                self.tiles[pid] = tile
-            else:
-                tile = tk.Frame(self.body, bg="#F4F6FA",
-                                highlightbackground=ui.BORDER,
-                                highlightthickness=1)
-                tk.Label(tile, text="空闲画面", bg="#F4F6FA", fg="#C3C8D2",
-                         font=("Microsoft YaHei UI", 10)).pack(expand=True)
-            tile.grid(row=r, column=c, sticky="nsew",
-                      padx=(0 if c == 0 else 6, 0),
-                      pady=(0 if r == 0 else 6, 0))
+            for i in range(self.mode):
+                r, c = divmod(i, cols)
+                if i < len(shown):
+                    pid, wb = shown[i]
+                    tile = MonitorTile(
+                        self.body, pid, wb.wb_name,
+                        on_open=self._open_station,
+                        on_full=lambda p=pid: self.focus_full(p),
+                        on_pick=self._on_pick)
+                    tile.set_selected(pid == self.focus_pid)
+                    self.tiles[pid] = tile
+                else:
+                    tile = tk.Frame(self.body, bg="#F4F6FA",
+                                    highlightbackground=ui.BORDER,
+                                    highlightthickness=1)
+                    tk.Label(tile, text="空闲画面", bg="#F4F6FA", fg="#C3C8D2",
+                             font=("Microsoft YaHei UI", 10)).pack(expand=True)
+                tile.grid(row=r, column=c, sticky="nsew",
+                          padx=(0 if c == 0 else 6, 0),
+                          pady=(0 if r == 0 else 6, 0))
+        self._sync_picker(sts)
         self.var_hint.set(f"共 {len(sts)} 个工位 · 当前 {self.mode} 画面"
-                          + (" · 双击画面进入工位" if sts else " · 还没有工位"))
+                          + (" · 单击选中 / 双击进入工位"
+                             if sts and self.mode != 1 else "")
+                          + (" · 暂停/停止请点工位页右上角「自动化测试」"
+                             if sts and self.mode == 1 else ""))
         self._paint_mode_buttons()
         # 布局刚建好时画布还没有实际尺寸, 稍后再画一次走势, 避免出现空白区
         try:
@@ -4209,12 +4325,65 @@ class MonitorWall(tk.Frame):
 
     def focus_full(self, pid):
         """画面右上角「全屏」: 只看这一个工位, 并进入全屏显示"""
+        self.focus_station(pid)
+        self.set_fullscreen(True)
+
+    def focus_station(self, pid):
+        """单画面只看指定工位(开始测试后自动跳到这里)"""
+        if not pid:
+            return
         self.focus_pid = pid
         self.mode = 1
         self._paint_mode_buttons()
         self.rebuild(force=True)
         self._refresh()
-        self.set_fullscreen(True)
+
+    def _on_pick(self, pid):
+        """单击分屏画面: 选中该工位(高亮), 再点顶栏「单画面」即可只看它"""
+        self.focus_pid = pid
+        self._paint_selection()
+        self._sync_picker(list(self.app.workbenches.items()))
+
+    def _paint_selection(self):
+        for pid, tile in self.tiles.items():
+            try:
+                tile.set_selected(pid == self.focus_pid)
+            except Exception:
+                pass
+
+    def _sync_picker(self, sts):
+        """单画面时的工位下拉: 列出所有工位并显示当前查看的那个"""
+        names = [wb.wb_name for _pid, wb in sts]
+        try:
+            self.cb_pick.configure(values=names)
+        except Exception:
+            return
+        cur = None
+        for pid, wb in sts:
+            if pid == self.focus_pid:
+                cur = wb.wb_name
+        if cur is None and sts:
+            cur = sts[0][1].wb_name
+        try:
+            self.var_pick.set(cur or "")
+        except Exception:
+            pass
+        try:
+            if self.mode == 1:
+                self.lbl_pick.pack(side="right", padx=(0, 4))
+                self.cb_pick.pack(side="right", padx=(0, 8))
+            else:
+                self.lbl_pick.pack_forget()
+                self.cb_pick.pack_forget()
+        except Exception:
+            pass
+
+    def _pick_from_combo(self):
+        name = self.var_pick.get()
+        for pid, wb in self.app.workbenches.items():
+            if wb.wb_name == name:
+                self.focus_station(pid)
+                return
 
     # ---- 全屏 ----
     def toggle_fullscreen(self):
@@ -4261,8 +4430,34 @@ class MonitorWall(tk.Frame):
         except Exception:
             self._job = None
 
+    @staticmethod
+    def _run_state(wb):
+        """返回 (是否正在跑自动化测试, 进度文字)"""
+        at = getattr(wb, "auto_tab", None)
+        if at is None:
+            return False, ""
+        try:
+            return (str(at.btn_start["state"]) == "disabled",
+                    at.var_progress.get())
+        except Exception:
+            return False, ""
+
     def _refresh(self):
         today = datetime.now().strftime("%Y-%m-%d")
+        # 单画面: 只刷新该工位的曲线 + 过程信息
+        if self.detail is not None:
+            wb = self.app.workbenches.get(self.detail.pid)
+            if wb is not None:
+                try:
+                    ov = wb.overview()
+                except Exception:
+                    ov = {}
+                running, _progress = self._run_state(wb)
+                try:
+                    self.detail.update_state(wb, ov, running)
+                except Exception:
+                    pass
+            return
         for pid, tile in list(self.tiles.items()):
             wb = self.app.workbenches.get(pid)
             if wb is None:
@@ -4271,14 +4466,7 @@ class MonitorWall(tk.Frame):
                 ov = wb.overview()
             except Exception:
                 continue
-            running, progress = False, ""
-            at = getattr(wb, "auto_tab", None)
-            if at is not None:
-                try:
-                    running = str(at.btn_start["state"]) == "disabled"
-                    progress = at.var_progress.get()
-                except Exception:
-                    pass
+            running, progress = self._run_state(wb)
             judge = ""
             recs = getattr(wb, "records", []) or []
             if recs:
@@ -4885,6 +5073,15 @@ class MainWindow(tk.Tk):
         if self.page_monitor is not None:
             return
         self.page_monitor = MonitorWall(self.content, self)
+
+    def show_monitor_station(self, pid):
+        """切到「监测」页并单画面显示指定工位(开始自动化测试后自动调用)"""
+        try:
+            self._ensure_monitor_page()
+            self.page_monitor.focus_station(pid)
+        except Exception:
+            pass
+        self._on_nav("monitor")
 
     def _goto_current(self):
         key = self._current or next(iter(self.workbenches), None)
