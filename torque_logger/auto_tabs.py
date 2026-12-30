@@ -4512,6 +4512,9 @@ class AutoTestTab(ttk.Frame):
         self._chart_title = ""
         self._mode_text = FLOW_BOTH
         self._offline = False
+        # 本页「执行扭矩校准」是否被用户手动改过: 没改过时一律以方案里的
+        # 「是否需要校验」为准, 避免方案里没勾选、进入后却仍做校准
+        self._calib_user_set = False
         self._build()
         self._apply_ui_font()
         self.refresh_stations()
@@ -4611,7 +4614,7 @@ class AutoTestTab(ttk.Frame):
         self.var_calib = tk.BooleanVar(value=True)
         self.chk_calib = ttk.Checkbutton(
             row3, text="执行扭矩校准 (关闭=直接老化)",
-            variable=self.var_calib, command=self._station_changed)
+            variable=self.var_calib, command=self._on_calib_toggle)
         self.chk_calib.pack(side="left", padx=(24, 0))
 
         # 第 5 行: 控制器当前程序 / 程序转速读取与修改
@@ -4840,6 +4843,7 @@ class AutoTestTab(ttk.Frame):
         s = self._station()
         if s:
             self.var_calib.set(bool(s.get("calib_enabled", True)))
+            self._calib_user_set = False
         self._station_changed()
 
     def set_station(self, station):
@@ -4856,14 +4860,22 @@ class AutoTestTab(ttk.Frame):
             self.var_station_fixed.set(station.get("name", ""))
         self.refresh_stations()
         self.var_calib.set(bool(station.get("calib_enabled", True)))
+        self._calib_user_set = False
         self._station_changed()
         return True
+
+    def _on_calib_toggle(self):
+        """用户在本页手动勾选/取消「扭矩校准」: 本次窗口以手动选择为准,
+        直到重新载入方案(再次进入本窗口)才恢复按方案设置。"""
+        self._calib_user_set = True
+        self._station_changed()
 
     def _station_pick(self):
         """切换站台时按站台设置同步「是否需要校验」, 之后仍可在本页临时改"""
         s = self._station()
         if s:
             self.var_calib.set(bool(s.get("calib_enabled", True)))
+            self._calib_user_set = False
         self._station_changed()
 
     def _station(self):
@@ -5171,6 +5183,15 @@ class AutoTestTab(ttk.Frame):
                     "实测 USB-485 与扭矩仪 USB 同时使用会互相冲突, 联动测试可能中断。\n"
                     "建议控制器改用网口(TCP)。仍要继续吗?"):
                 return
+        # 方案里的「是否需要校验」是唯一基准: 用户没在本页手动改过时,
+        # 每次开始前都按方案重新同步一次(方案改了/窗口开着时也不会跑错流程)
+        if not self._calib_user_set:
+            want_calib = bool(s.get("calib_enabled", True))
+            if bool(self.var_calib.get()) != want_calib:
+                self.var_calib.set(want_calib)
+                self.var_calib_reps_text.set(
+                    f"校准次数: 每点 {int(s.get('calib_reps', 10) or 10)} 颗"
+                    if want_calib else "校准次数: 已关闭")
         calib_on = bool(self.var_calib.get())
         calib_targets = station_store.parse_targets(s.get("calib_targets"))
         aging_pairs = station_store.parse_target_pairs(s.get("aging_targets"))
@@ -5471,6 +5492,15 @@ class AutoTestTab(ttk.Frame):
         self.var_file.set("")
         self.var_progress.set("就绪")
         self._set_idle()
+        # 每次重新进入窗口都按方案重新同步「执行扭矩校准」:
+        # 方案里没勾选「是否需要校验」时, 这里必须显示为关闭
+        s = self._station()
+        if s:
+            self.var_calib.set(bool(s.get("calib_enabled", True)))
+            self._calib_user_set = False
+            self.var_calib_reps_text.set(
+                f"校准次数: 每点 {int(s.get('calib_reps', 10) or 10)} 颗"
+                if self.var_calib.get() else "校准次数: 已关闭")
 
     def _toast(self, title, text, ms=6000):
         """非模态提示框: 显示后自动消失, 不抢焦点、不阻塞测试流程"""
@@ -5993,21 +6023,44 @@ class ResultsTab(ttk.Frame):
 
         right = ttk.Frame(body)
         right.grid(row=0, column=1, sticky="nsew")
-        right.rowconfigure(1, weight=1)
+        right.rowconfigure(2, weight=1)
         right.columnconfigure(0, weight=1)
         self.var_summary = tk.StringVar(value="请选择左侧批次查看详情")
         ttk.Label(right, textvariable=self.var_summary, foreground="#333",
                   font=("Microsoft YaHei", 9, "bold"), wraplength=620).grid(
             row=0, column=0, sticky="w", padx=4, pady=(0, 2))
+        # 曲线显示范围: 一屏显示多少颗 + 从第几颗开始 (可横向缩放/平移)
+        ctl = ttk.Frame(right)
+        ctl.grid(row=1, column=0, sticky="ew", padx=2, pady=(0, 2))
+        ttk.Label(ctl, text="一屏显示(颗):").pack(side="left")
+        self.var_chart_width = tk.StringVar(value="50")
+        ttk.Entry(ctl, textvariable=self.var_chart_width, width=6).pack(
+            side="left", padx=(2, 8))
+        ttk.Label(ctl, text="起始序号:").pack(side="left")
+        self.var_chart_start = tk.StringVar(value="0")
+        ttk.Entry(ctl, textvariable=self.var_chart_start, width=6).pack(
+            side="left", padx=(2, 8))
+        ttk.Label(ctl, text="结束序号:").pack(side="left")
+        self.var_chart_end = tk.StringVar(value="0")
+        ttk.Entry(ctl, textvariable=self.var_chart_end, width=6).pack(
+            side="left", padx=(2, 8))
+        ttk.Button(ctl, text="应用", width=5,
+                   command=self._apply_chart_view).pack(side="left", padx=(0, 6))
+        ttk.Button(ctl, text="显示全部", width=8,
+                   command=self._show_all_points).pack(side="left", padx=(0, 6))
+        ttk.Button(ctl, text="默认跟随", width=8,
+                   command=self._reset_chart_view).pack(side="left")
+        ttk.Label(ctl, text="(0=跟随最新)", foreground="#888",
+                  font=("Microsoft YaHei", 8)).pack(side="left", padx=6)
         self.chart = CompareChart(right, height=280)
-        self.chart.grid(row=1, column=0, sticky="nsew", padx=2, pady=2)
+        self.chart.grid(row=2, column=0, sticky="nsew", padx=2, pady=2)
         cols2 = ("seq", "stage", "target", "ctrl", "meter", "dev", "judge",
                  "temp", "ngtype", "time", "note")
         heads2 = ("序号", "阶段", "目标", "控制器", "仪表", "偏差%", "判定",
                   "温度℃", "NG类型", "时间", "备注")
         widths2 = (38, 42, 52, 62, 62, 52, 42, 48, 62, 105, 60)
         tblf = ttk.Frame(right)
-        tblf.grid(row=2, column=0, sticky="ew", padx=2, pady=(2, 2))
+        tblf.grid(row=3, column=0, sticky="ew", padx=2, pady=(2, 2))
         self.tbl = ttk.Treeview(tblf, columns=cols2, show="headings", height=7)
         for c, h, w in zip(cols2, heads2, widths2):
             self.tbl.heading(c, text=h)
@@ -6173,6 +6226,40 @@ class ResultsTab(ttk.Frame):
                 tags=("OK" if s.get("judge") == "OK" else "NG",))
         if len(samples) > 2000:
             self.var_summary.set(self.var_summary.get() + " (明细仅显示前2000条)")
+        self._apply_chart_view()
+
+    # ---- 曲线显示范围(宽度 / 起始序号) ----
+    def _apply_chart_view(self):
+        """按输入框设定的「一屏显示颗数 / 起始 / 结束序号」调整曲线范围"""
+        def _int(var, default):
+            try:
+                return int(float(var.get().strip()))
+            except Exception:
+                return default
+        width = _int(self.var_chart_width, 50)
+        if width <= 0:
+            width = 50
+            self.var_chart_width.set("50")
+        start = max(0, _int(self.var_chart_start, 0))
+        end = max(0, _int(self.var_chart_end, 0))
+        self.chart.set_view(width, start, end)
+
+    def _show_all_points(self):
+        """一屏显示当前批次全部数据(宽度=样品数, 起始/结束归零)"""
+        n = 0
+        if self._current is not None:
+            n = sum(1 for s in self._current["samples"] if s.get("valid", True))
+        self.var_chart_width.set(str(max(1, n)))
+        self.var_chart_start.set("0")
+        self.var_chart_end.set("0")
+        self._apply_chart_view()
+
+    def _reset_chart_view(self):
+        """恢复默认: 一屏 50 颗, 自动跟随最新数据"""
+        self.var_chart_width.set("50")
+        self.var_chart_start.set("0")
+        self.var_chart_end.set("0")
+        self._apply_chart_view()
 
     def _export_selected(self):
         if not self._current:

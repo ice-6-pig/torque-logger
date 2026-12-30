@@ -3961,6 +3961,343 @@ class Workbench(ttk.Frame):
             pass
 
 
+class MonitorTile(tk.Frame):
+    """监测墙上的一个工位画面: 工位名 / 方案 / 实时扭矩 / 设备状态 / 自动化进度 / 扭矩走势"""
+
+    def __init__(self, parent, pid, name, on_open=None, on_full=None):
+        super().__init__(parent, bg=ui.CARD, highlightbackground=ui.BORDER,
+                         highlightthickness=1)
+        self.pid = pid
+        self._on_open = on_open
+        head = tk.Frame(self, bg=ui.CARD)
+        head.pack(fill="x", padx=10, pady=(7, 0))
+        self.lbl_dot = tk.Label(head, text="●", bg=ui.CARD, fg="#C3C8D2",
+                                font=("Microsoft YaHei UI", 9))
+        self.lbl_dot.pack(side="left")
+        self.lbl_name = tk.Label(head, text=name, bg=ui.CARD, fg=ui.TEXT,
+                                 font=("Microsoft YaHei UI", 11, "bold"))
+        self.lbl_name.pack(side="left", padx=(4, 0))
+        btn_full = tk.Button(head, text="全屏", command=on_full, relief="flat",
+                             bd=0, bg=ui.CARD, fg=ui.ACCENT, cursor="hand2",
+                             activebackground=ui.ACCENT_SOFT,
+                             font=("Microsoft YaHei UI", 9))
+        btn_full.pack(side="right")
+        self.lbl_station = tk.Label(head, text="", bg=ui.CARD, fg=ui.MUTED,
+                                    font=ui.FONT_S)
+        self.lbl_station.pack(side="right", padx=(0, 10))
+        row = tk.Frame(self, bg=ui.CARD)
+        row.pack(fill="x", padx=10, pady=(2, 0))
+        self.lbl_val = tk.Label(row, text="—", bg=ui.CARD, fg=ui.TEXT,
+                                font=("Consolas", 24, "bold"), anchor="w")
+        self.lbl_val.pack(side="left")
+        self.lbl_unit = tk.Label(row, text="N·m", bg=ui.CARD, fg=ui.MUTED,
+                                 font=ui.FONT_S)
+        self.lbl_unit.pack(side="left", padx=(6, 0), pady=(10, 0))
+        self.lbl_judge = tk.Label(row, text="", bg=ui.CARD, fg=ui.OK,
+                                  font=("Microsoft YaHei UI", 10, "bold"))
+        self.lbl_judge.pack(side="right", pady=(10, 0))
+        # 实时扭矩走势(最近 60 个采样点), 像监控画面一样持续刷新
+        self.spark = tk.Canvas(self, bg="#F8FAFD", height=52,
+                               highlightthickness=0, bd=0)
+        self.spark.pack(fill="both", expand=True, padx=10, pady=(3, 2))
+        self.lbl_dev = tk.Label(self, text="", bg=ui.CARD, fg=ui.MUTED,
+                                font=ui.FONT_S, anchor="w", justify="left")
+        self.lbl_dev.pack(fill="x", padx=10)
+        self.lbl_run = tk.Label(self, text="", bg=ui.CARD, fg=ui.MUTED,
+                                font=ui.FONT_S, anchor="w", justify="left")
+        self.lbl_run.pack(fill="x", padx=10, pady=(0, 6))
+        # 双击画面直接进入该工位
+        for w in (self, head, self.lbl_dot, self.lbl_name, self.lbl_station,
+                  self.lbl_val, self.lbl_unit, self.lbl_judge, self.spark,
+                  self.lbl_dev, self.lbl_run):
+            w.bind("<Double-Button-1>", self._open)
+
+    def _open(self, _evt=None):
+        if callable(self._on_open):
+            self._on_open(self.pid)
+
+    def set_layout(self, big):
+        """单画面(大字号)与分屏(小字号)用不同字号/走势高度"""
+        self.lbl_val.configure(font=("Consolas", 40 if big else 24, "bold"))
+        self.lbl_name.configure(
+            font=("Microsoft YaHei UI", 14 if big else 11, "bold"))
+        self.spark.configure(height=120 if big else 52)
+
+    def update_state(self, name, ov, running, progress, judge, hist):
+        self.lbl_name.configure(text=name)
+        self.lbl_station.configure(text=ov.get("station") or "—")
+        mstate = ov.get("mstate") or "未连接"
+        color = (ui.OK if mstate == "在线"
+                 else (ui.WARN if mstate == "通讯中断" else "#C3C8D2"))
+        self.lbl_dot.configure(fg=color)
+        self.lbl_val.configure(text=str(ov.get("torque") or "—"),
+                               fg=ui.ACCENT if running else ui.TEXT)
+        self.lbl_judge.configure(
+            text=judge or "",
+            fg=ui.DANGER if "NG" in (judge or "") else ui.OK)
+        self.lbl_dev.configure(
+            text="仪表 %s · %s    控制器 %s · %s    记录 %s" % (
+                ov.get("meter") or "—", mstate,
+                ov.get("ctrl") or "—", ov.get("cstate") or "未连接",
+                ov.get("rec") or 0))
+        if running:
+            self.lbl_run.configure(text="▶ " + (progress or "自动化测试中"),
+                                   fg=ui.ACCENT)
+        else:
+            self.lbl_run.configure(text=progress or "就绪", fg=ui.MUTED)
+        self._draw_spark(hist)
+
+    def _draw_spark(self, hist):
+        c = self.spark
+        try:
+            w, h = c.winfo_width(), c.winfo_height()
+        except Exception:
+            return
+        c.delete("all")
+        if w <= 6 or h <= 6:
+            return
+        if len(hist) < 2:
+            c.create_line(10, h // 2, w - 10, h // 2, fill="#DCE1EA")
+            c.create_text(w // 2, h // 2, text="暂无扭矩数据", fill="#B9C0CC",
+                          font=("Microsoft YaHei UI", 8))
+            return
+        lo, hi = min(hist), max(hist)
+        if hi - lo < 1e-6:
+            lo, hi = lo - 0.01, hi + 0.01
+        pad = 5
+        n = len(hist)
+        pts = []
+        for i, v in enumerate(hist):
+            pts.append(pad + (w - 2 * pad) * (i / float(max(1, n - 1))))
+            pts.append(h - pad - (h - 2 * pad) * ((v - lo) / (hi - lo)))
+        c.create_line(*pts, fill=ui.ACCENT, width=1.6)
+        c.create_text(w - 5, 3, text=f"{hi:.3f}", anchor="ne", fill="#9AA1AC",
+                      font=("Microsoft YaHei UI", 7))
+        c.create_text(w - 5, h - 3, text=f"{lo:.3f}", anchor="se", fill="#9AA1AC",
+                      font=("Microsoft YaHei UI", 7))
+
+
+class MonitorWall(tk.Frame):
+    """监测墙: 多工位像监控视频一样同屏显示, 支持 1 / 4 / 6 / 9 分屏与全屏。
+    每个画面显示该工位的实时扭矩、设备状态、自动化进度和扭矩走势, 双击进入工位。"""
+
+    LAYOUTS = ((1, "单画面", 1, 1), (4, "4 分屏", 2, 2),
+               (6, "6 分屏", 3, 2), (9, "9 分屏", 3, 3))
+
+    def __init__(self, parent, app):
+        super().__init__(parent, bg=ui.BG)
+        self.app = app
+        self.mode = 4
+        self.focus_pid = None
+        self._hist = {}
+        self._sig = None
+        self._fullscreen = False
+        self._job = None
+        self._build()
+        self.rebuild(force=True)
+        self._tick()
+
+    # ---- 界面 ----
+    def _build(self):
+        bar = tk.Frame(self, bg=ui.BG)
+        bar.pack(fill="x", pady=(0, 8))
+        tk.Label(bar, text="监测画面", bg=ui.BG, fg=ui.TEXT,
+                 font=ui.FONT_SEC).pack(side="left")
+        self.var_hint = tk.StringVar(value="")
+        tk.Label(bar, textvariable=self.var_hint, bg=ui.BG, fg=ui.MUTED,
+                 font=ui.FONT_S).pack(side="left", padx=10)
+        self.btn_fs = ttk.Button(bar, text="全屏显示", style="Ghost.TButton",
+                                 command=self.toggle_fullscreen)
+        self.btn_fs.pack(side="right")
+        self._btns = {}
+        for n, text, _c, _r in reversed(self.LAYOUTS):
+            b = ttk.Button(bar, text=text, style="Ghost.TButton", width=9,
+                           command=lambda m=n: self.set_mode(m))
+            b.pack(side="right", padx=(0, 6))
+            self._btns[n] = b
+        self.body = tk.Frame(self, bg=ui.BG)
+        self.body.pack(fill="both", expand=True)
+        self.tiles = {}
+        self._paint_mode_buttons()
+
+    def _paint_mode_buttons(self):
+        for n, b in self._btns.items():
+            try:
+                b.configure(style=("Accent.TButton" if n == self.mode
+                                   else "Ghost.TButton"))
+            except Exception:
+                pass
+
+    # ---- 分屏 ----
+    def set_mode(self, mode):
+        self.mode = int(mode)
+        if self.mode != 1:
+            self.focus_pid = None
+        self._paint_mode_buttons()
+        self.rebuild(force=True)
+        self._refresh()
+
+    def rebuild(self, force=False):
+        """按工位数量与当前分屏方式重建画面; 工位/布局没变时不做无用重建"""
+        sts = list(self.app.workbenches.items())
+        if not sts:
+            self.mode, self.focus_pid = 1, None
+        elif self._sig is None and len(sts) > 1:
+            self.mode = 4          # 多工位首次进入默认 4 分屏
+        sig = (tuple(pid for pid, _ in sts), self.mode, self.focus_pid)
+        if sig == self._sig and not force:
+            return
+        self._sig = sig
+        cols, rows = {n: (c, r) for n, _t, c, r in self.LAYOUTS}.get(
+            self.mode, (2, 2))
+        # 每次重建都换一个全新的画面容器: 彻底清掉上一套分屏的列/行权重,
+        # 否则从 9 分屏切回单画面时画面只会占左上角一小块
+        try:
+            self.body.destroy()
+        except Exception:
+            pass
+        self.body = tk.Frame(self, bg=ui.BG)
+        self.body.pack(fill="both", expand=True)
+        self.tiles = {}
+        for c in range(cols):
+            self.body.columnconfigure(c, weight=1, uniform="mon")
+        for r in range(rows):
+            self.body.rowconfigure(r, weight=1, uniform="mon")
+        if self.mode == 1:
+            # 单画面: 只显示选中(或第一个)工位, 其它工位不占画面
+            cur = None
+            for pid, wb in sts:
+                if pid == self.focus_pid:
+                    cur = (pid, wb)
+                    break
+            if cur is None and sts:
+                cur = sts[0]
+            shown = [cur] if cur else []
+        else:
+            shown = sts[:self.mode]
+        for i in range(self.mode):
+            r, c = divmod(i, cols)
+            if i < len(shown):
+                pid, wb = shown[i]
+                tile = MonitorTile(self.body, pid, wb.wb_name,
+                                   on_open=self._open_station,
+                                   on_full=lambda p=pid: self.focus_full(p))
+                tile.set_layout(self.mode == 1)
+                self.tiles[pid] = tile
+            else:
+                tile = tk.Frame(self.body, bg="#F4F6FA",
+                                highlightbackground=ui.BORDER,
+                                highlightthickness=1)
+                tk.Label(tile, text="空闲画面", bg="#F4F6FA", fg="#C3C8D2",
+                         font=("Microsoft YaHei UI", 10)).pack(expand=True)
+            tile.grid(row=r, column=c, sticky="nsew",
+                      padx=(0 if c == 0 else 6, 0),
+                      pady=(0 if r == 0 else 6, 0))
+        self.var_hint.set(f"共 {len(sts)} 个工位 · 当前 {self.mode} 画面"
+                          + (" · 双击画面进入工位" if sts else " · 还没有工位"))
+        self._paint_mode_buttons()
+        # 布局刚建好时画布还没有实际尺寸, 稍后再画一次走势, 避免出现空白区
+        try:
+            self.after(150, self._refresh)
+        except Exception:
+            pass
+
+    def _open_station(self, pid):
+        """双击画面: 进入该工位页面"""
+        self.set_fullscreen(False)
+        self.app._on_nav(pid)
+
+    def focus_full(self, pid):
+        """画面右上角「全屏」: 只看这一个工位, 并进入全屏显示"""
+        self.focus_pid = pid
+        self.mode = 1
+        self._paint_mode_buttons()
+        self.rebuild(force=True)
+        self._refresh()
+        self.set_fullscreen(True)
+
+    # ---- 全屏 ----
+    def toggle_fullscreen(self):
+        self.set_fullscreen(not self._fullscreen)
+
+    def set_fullscreen(self, on):
+        self._fullscreen = bool(on)
+        try:
+            self.winfo_toplevel().attributes("-fullscreen", self._fullscreen)
+        except Exception:
+            self._fullscreen = False
+        try:
+            self.btn_fs.configure(
+                text="退出全屏" if self._fullscreen else "全屏显示")
+        except Exception:
+            pass
+        try:
+            top = self.winfo_toplevel()
+            if self._fullscreen:
+                top.bind("<Escape>", lambda e: self.set_fullscreen(False))
+            else:
+                top.unbind("<Escape>")
+        except Exception:
+            pass
+
+    # ---- 刷新 ----
+    def on_show(self):
+        self.rebuild()
+        self._refresh()
+
+    def on_hide(self):
+        if self._fullscreen:
+            self.set_fullscreen(False)
+
+    def _tick(self):
+        self._job = None
+        try:
+            if self.winfo_exists() and self.winfo_ismapped():
+                self._refresh()
+        except Exception:
+            pass
+        try:
+            self._job = self.after(800, self._tick)
+        except Exception:
+            self._job = None
+
+    def _refresh(self):
+        today = datetime.now().strftime("%Y-%m-%d")
+        for pid, tile in list(self.tiles.items()):
+            wb = self.app.workbenches.get(pid)
+            if wb is None:
+                continue
+            try:
+                ov = wb.overview()
+            except Exception:
+                continue
+            running, progress = False, ""
+            at = getattr(wb, "auto_tab", None)
+            if at is not None:
+                try:
+                    running = str(at.btn_start["state"]) == "disabled"
+                    progress = at.var_progress.get()
+                except Exception:
+                    pass
+            judge = ""
+            recs = getattr(wb, "records", []) or []
+            if recs:
+                last = recs[-1]
+                if str(last.get("time") or "")[:10] == today:
+                    j = str(last.get("judge") or "")
+                    if j:
+                        judge = "最近 " + j
+            hist = self._hist.setdefault(pid, [])
+            try:
+                v = float(str(ov.get("torque") or "").strip())
+            except Exception:
+                v = None
+            if v is not None:
+                hist.append(v)
+                del hist[:-60]
+            tile.update_state(wb.wb_name, ov, running, progress, judge, hist)
+
+
 class MainWindow(tk.Tk):
     """2.0 主控台: 左侧工作台列表 + 右侧当前工作台的完整界面。
     每个工作台 = 一台扭矩测试仪 + 一台电批控制器, 各自独立线程与界面,
@@ -4257,6 +4594,7 @@ class MainWindow(tk.Tk):
         self._active_key = "overview"
         self.page_stations = None
         self.page_results = None
+        self.page_monitor = None
 
         self.nav = ui.NavBar(self, self._on_nav)
         self.nav.pack(side="left", fill="y")
@@ -4431,6 +4769,7 @@ class MainWindow(tk.Tk):
     def _rebuild_nav(self):
         groups = [("总控", [
             ("overview", "▦", "总览", None),
+            ("monitor", "◫", "监测", None),
             ("stations", "▤", "方案与型号", None),
             ("results", "▥", "测试结果", None),
         ])]
@@ -4443,6 +4782,12 @@ class MainWindow(tk.Tk):
         self.nav.set_groups(groups)
         if self._active_key:
             self.nav.set_active(self._active_key)
+        # 工位增删后同步监测墙的分屏画面
+        if self.page_monitor is not None:
+            try:
+                self.page_monitor.rebuild()
+            except Exception:
+                pass
 
     def _on_nav(self, key):
         # 底部「设置」是固定项, 不在分组列表里, 需单独同步选中态
@@ -4467,7 +4812,8 @@ class MainWindow(tk.Tk):
 
     def _show_page(self, key):
         for p in (self.page_overview, self.page_wb,
-                  self.page_stations, self.page_results, self.page_settings):
+                  self.page_stations, self.page_results, self.page_settings,
+                  self.page_monitor):
             if p is not None:
                 p.pack_forget()
         for pg in self._wb_pages.values():
@@ -4475,10 +4821,21 @@ class MainWindow(tk.Tk):
                 pg.pack_forget()
             except Exception:
                 pass
+        if key != "monitor" and self.page_monitor is not None:
+            # 离开监测页时退出全屏, 避免其它页面被放大到全屏
+            try:
+                self.page_monitor.on_hide()
+            except Exception:
+                pass
         if key == "stations":
             self._ensure_stations_page()
             self.page_stations.pack(fill="both", expand=True)
             self.var_crumb.set("方案与型号")
+        elif key == "monitor":
+            self._ensure_monitor_page()
+            self.page_monitor.pack(fill="both", expand=True)
+            self.page_monitor.on_show()
+            self.var_crumb.set("监测")
         elif key == "results":
             self._ensure_results_page()
             self.page_results.pack(fill="both", expand=True)
@@ -4522,6 +4879,12 @@ class MainWindow(tk.Tk):
         self._results_tab = auto_tabs.ResultsTab(pg, self)
         self._results_tab.pack(fill="both", expand=True)
         self.page_results = pg
+
+    def _ensure_monitor_page(self):
+        """监测页: 多工位监控墙(1/4/6/9 分屏 + 全屏)"""
+        if self.page_monitor is not None:
+            return
+        self.page_monitor = MonitorWall(self.content, self)
 
     def _goto_current(self):
         key = self._current or next(iter(self.workbenches), None)
