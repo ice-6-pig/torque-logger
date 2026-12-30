@@ -2474,18 +2474,12 @@ class StationDialog(tk.Toplevel):
         self.v["校准次数"] = tk.StringVar()
         ttk.Entry(cset, textvariable=self.v["校准次数"], width=6,
                   font=("Microsoft YaHei", 10)).pack(side="left")
-        ttk.Label(cset, text="校准容差%:",
-                  font=("Microsoft YaHei", 10)).pack(side="left", padx=(12, 2))
-        self.v["校准容差%"] = tk.StringVar()
-        ttk.Entry(cset, textvariable=self.v["校准容差%"], width=6,
-                  font=("Microsoft YaHei", 10)).pack(side="left")
         ttk.Label(cset, text="上下限±%:",
                   font=("Microsoft YaHei", 10)).pack(side="left", padx=(12, 2))
         self.v["上下限±%"] = tk.StringVar()
         ttk.Entry(cset, textvariable=self.v["上下限±%"], width=6,
                   font=("Microsoft YaHei", 10)).pack(side="left")
-        ttk.Label(sec1, text="校准容差 = 校准均值与目标的允许偏差; "
-                             "上下限 = 校准阶段控制器上限/下限相对目标的百分比; "
+        ttk.Label(sec1, text="上下限 = 校准阶段控制器上限/下限相对目标的百分比; "
                              "每点采集「校准次数」颗, 采完立即拟合并写入控制器补偿, "
                              "随后同点位强制复测验证. "
                              "自动模式: 取点区间 = 电批型号扭矩范围(下限~上限), "
@@ -2666,7 +2660,6 @@ class StationDialog(tk.Toplevel):
         self.v["拧紧超时(s)"].set(f"{float(s.get('tighten_timeout_s', 10) or 0):g}")
         self.v["精度%"].set(f"{float(s.get('tolerance_pct', 5) or 0):g}")
         self.v["校准次数"].set(str(s.get("calib_reps", 10)))
-        self.v["校准容差%"].set(f"{float(s.get('calib_tol_pct', 1) or 0):g}")
         self.v["上下限±%"].set(f"{float(s.get('calib_limit_pct', 20) or 0):g}")
         self.v["循环次数"].set(str(s.get("aging_loop_count", 1)))
         self.v["启用循环"].set(bool(s.get("aging_loop_enabled")))
@@ -2822,7 +2815,6 @@ class StationDialog(tk.Toplevel):
             "tighten_timeout_s": _f(self.v["拧紧超时(s)"], 10.0),
             "tolerance_pct": _f(self.v["精度%"], 5.0),
             "calib_reps": calib_reps,
-            "calib_tol_pct": _f(self.v["校准容差%"], 1.0),
             "calib_limit_pct": _f(self.v["上下限±%"], 20.0),
             "aging_loop_enabled": bool(self.v["启用循环"].get()),
             "aging_mode": aging_mode,
@@ -3253,9 +3245,6 @@ class StationTab(ttk.Frame):
         ttk.Label(cset, text="校准次数:").pack(side="left", padx=(2, 2))
         self.sv["calib_reps"] = tk.StringVar()
         ttk.Entry(cset, textvariable=self.sv["calib_reps"], width=6).pack(side="left")
-        ttk.Label(cset, text="校准容差%:").pack(side="left", padx=(8, 2))
-        self.sv["calib_tol_pct"] = tk.StringVar()
-        ttk.Entry(cset, textvariable=self.sv["calib_tol_pct"], width=6).pack(side="left")
         ttk.Label(cset, text="上下限±%:").pack(side="left", padx=(8, 2))
         self.sv["calib_limit_pct"] = tk.StringVar()
         ttk.Entry(cset, textvariable=self.sv["calib_limit_pct"], width=6).pack(side="left")
@@ -3299,7 +3288,7 @@ class StationTab(ttk.Frame):
         ttk.Label(right, text="校准目标与老化目标均可增删(留空忽略), 点开始后按目标顺序逐个测试; "
                               "老化目标需同时填目标和次数(最多可选 "
                               f"{AGING_TARGET_MAX} 个); 精度%用于老化判定和控制器上下限; "
-                              "校准容差%是校准均值与目标的允许偏差; 校准上下限±%默认20%。",
+                              "校准上下限±%默认20%。",
                   foreground="#888", wraplength=980).pack(anchor="w", padx=8)
         ttk.Label(right, text="转速以控制器当前程序为准, 在「自动化」页读取/修改; "
                               "流程: 先校准(可关闭)并写入补偿 → 正转OK → 等待 → 反转; "
@@ -3806,6 +3795,11 @@ class StationTab(ttk.Frame):
         target.update(st)
         self._save()
         self._refresh_stations()
+        # 方案参数已更新: 正在使用它的工位立刻生效, 不用重新点选方案
+        try:
+            self.app.refresh_station_consumers(sid)
+        except Exception:
+            pass
         # 该方案属于某个工位但工位当前用的不是它时, 询问是否切换:
         # 避免"改了方案参数, 工位却仍在跑旧方案"
         pid = str(st.get("position_id") or "").strip()
@@ -4354,7 +4348,6 @@ class StationTab(ttk.Frame):
         self.sv["program"].set("0")
         self.sv["meter_unit"].set("N.m")
         self.sv["calib_reps"].set("10")
-        self.sv["calib_tol_pct"].set("1")
         self.sv["calib_limit_pct"].set("20")
         self.sv["tolerance_pct"].set("5")
         self.sv["aging_loop_count"].set("1")
@@ -4445,7 +4438,7 @@ class StationTab(ttk.Frame):
             "target_torque": aging_pairs[0][0],
             "tolerance_pct": _f(self.sv["tolerance_pct"], 5.0),
             "calib_reps": calib_reps,
-            "calib_tol_pct": _f(self.sv["calib_tol_pct"], 1.0),
+            "calib_tol_pct": 0.0,   # 校准容差已取消(只记录残差, 不再拦截)
             "calib_limit_pct": _f(self.sv["calib_limit_pct"], 20.0),
             "calib_targets": ",".join(f"{t:g}" for t in calib_targets),
             "aging_targets": station_store.format_target_pairs(aging_pairs),
@@ -5479,6 +5472,21 @@ class AutoTestTab(ttk.Frame):
         self.var_progress.set("就绪")
         self._set_idle()
 
+    def _toast(self, title, text, ms=6000):
+        """非模态提示框: 显示后自动消失, 不抢焦点、不阻塞测试流程"""
+        top = tk.Toplevel(self)
+        top.title(title)
+        top.transient(self)
+        top.resizable(False, False)
+        ttk.Label(top, text=text, wraplength=460, justify="left",
+                  padding=12).pack()
+        ttk.Button(top, text="知道了", command=top.destroy).pack(pady=(0, 10))
+        try:
+            top.attributes("-topmost", True)
+        except Exception:
+            pass
+        top.after(ms, lambda: top.winfo_exists() and top.destroy())
+
     def _set_idle(self):
         self.btn_start.config(state="normal")
         self.btn_stop.config(state="disabled")
@@ -5585,8 +5593,7 @@ class AutoTestTab(ttk.Frame):
                     n_ok = sum(1 for r in rt if r.get("ok"))
                     self.tree.insert(
                         parent or "", "end",
-                        text=f"强制复测: {n_ok}/{len(rt)} 点通过"
-                             f"(容差 ±{data.get('tol_pct', 1):g}%)",
+                        text=f"强制复测: {n_ok}/{len(rt)} 点通过",
                         tags=("ok",) if n_ok == len(rt) else ("ng",))
                 raw = data.get("written_raw") or ()
                 if data.get("written") and len(raw) == 2:
@@ -5670,6 +5677,11 @@ class AutoTestTab(ttk.Frame):
             parent = self.stage_iids.get(self.current_stage) or self.root_iid
             if parent:
                 self.tree.insert(parent, "end", text=txt, tags=("ng",))
+            # 非模态提示框: 不阻塞、不需要点确认, 老化照常继续
+            try:
+                self._toast("仪表读数提示", txt)
+            except Exception:
+                pass
 
     def _offline_note(self, data):
         """批次结束时统计里的离线(控制器)数据说明"""
@@ -5807,7 +5819,6 @@ class AutoTestTab(ttk.Frame):
                     ws.append(["Kb(截距)", self.calibration.get("kb")])
                     ws.append(["R²", fit.get("r2")])
                     ws.append(["最大残差%", self.calibration.get("max_resid_pct")])
-                    ws.append(["校准容差%", self.calibration.get("tol_pct")])
                     ws.append(["原补偿Kp/Kb",
                                f"{self.calibration.get('old_kp', 0)} / "
                                f"{self.calibration.get('old_b', 0)}"])

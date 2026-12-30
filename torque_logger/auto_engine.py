@@ -1605,16 +1605,12 @@ class TestEngine(threading.Thread):
             raise Exception(msg)
         points = plan["points"]
         reps = max(1, int(run.get("calib_reps") or CALIB_REPS_PER_POINT))
-        tol = float(run.get("calib_tol_pct", 1.0) or 1.0)
-        precision = float(run.get("tolerance_pct", 5.0) or 5.0)
-        if tol > precision / 2.0:
-            self._log(f"校准容差 {tol:g}% 大于精度的一半, 已按 {precision / 2.0:g}% 执行")
-            tol = precision / 2.0
+        tol = 0.0          # 校准容差已取消: 只记录残差, 不再作为拦截条件
         self._log(("校准计划(手动点位): " if manual else "校准计划(自动按量程): ")
                   + f"仪表 {fi.get('model')} 满量程 {plan['fs']:g} N.m, "
                   f"区间 {plan['lo']:.4g} ~ {plan['hi']:.4g} N.m, 点位 "
                   + ", ".join(f"{p:g}" for p in points)
-                  + f"; 每点 {reps} 颗(采完即写补偿), 容差 ±{tol:g}%")
+                  + f"; 每点 {reps} 颗(采完即拟合写入补偿)")
         for n in plan["notes"]:
             self._log("校准提示: " + n)
         self._emit("calib_plan", dict(plan, reps=reps, tol_pct=tol,
@@ -1683,18 +1679,13 @@ class TestEngine(threading.Thread):
             self._emit("calib_failed", {"message": msg})
             raise Exception(msg)
         kp, kb = fit["slope"], fit["intercept"]
-        # 仪表显示步长(量化台阶): 低扭矩点位受它限制, 残差门限必须相应放宽,
-        # 否则 0.01 N.m 的显示分辨率本身就足以让残差永远超过 1%
-        res_nm = meter_step_nm([v for mv in collected.values() for v in mv])
-        resid, limits = [], []
+        # 残差只记录/提示, 不再作为门限拦截写入(校准容差已取消)
+        resid = []
         for idx, (mean, target) in enumerate(pts):
             pred = kp * mean + kb
             r = abs(pred - target) / target * 100.0
             resid.append(r)
-            extra = min(res_nm / target * 100.0, 2.0 * tol) if res_nm else 0.0
-            limits.append(tol + extra)
             summary[idx]["resid_pct"] = r
-            summary[idx]["limit_pct"] = limits[-1]
         max_resid = max(resid)
         kb_pct_fs = (abs(kb) / plan["fs"] * 100.0) if plan["fs"] else 999.0
         self._log("线性补偿拟合(实测→设定): 设定 = "
@@ -1702,21 +1693,11 @@ class TestEngine(threading.Thread):
                   f"(R²={fit['r2']:.5f}, 最大残差 {max_resid:.3f}%)")
         self._log("拟合点: " + " | ".join(
             f"设定{r['target']:g}→实测{r['mean']:.4f}"
-            f"(残差{r['resid_pct']:.2f}%, 门限{r['limit_pct']:.2f}%, {r['n']}颗)"
+            f"(残差{r['resid_pct']:.2f}%, {r['n']}颗)"
             for r in summary))
-        widened = [f"{r['target']:g}N.m→{r['limit_pct']:.2f}%"
-                   for r in summary if r["limit_pct"] > tol + 1e-9]
-        if widened:
-            self._log(f"提示: 仪表显示步长 {res_nm:g} N.m, 低扭矩点位量化误差占比大, "
-                      f"这些点的残差门限已由 ±{tol:g}% 放宽: " + ", ".join(widened))
         fails = []
         if fit["r2"] < CALIB_R2_MIN:
             fails.append(f"R²={fit['r2']:.5f} < {CALIB_R2_MIN}")
-        for r, lim in zip(resid, limits):
-            if r > lim + 1e-9:
-                fails.append(f"最大残差 {max_resid:.3f}% 超出残差门限 "
-                             f"{'/'.join(f'{x:.2f}' for x in limits)}%")
-                break
         if not (CALIB_KP_RANGE[0] <= kp <= CALIB_KP_RANGE[1]):
             fails.append(f"Kp={kp:.4f} 超出合理范围 {CALIB_KP_RANGE[0]}~{CALIB_KP_RANGE[1]}")
         elif not (CALIB_KP_WARN[0] <= kp <= CALIB_KP_WARN[1]):
@@ -1730,7 +1711,7 @@ class TestEngine(threading.Thread):
             "max_resid_pct": max_resid, "meter": (fi or {}).get("model"),
             "retest": [], "written": False, "reverted": False}
         if fails:
-            msg = "校准不合格, 未写入补偿: " + "; ".join(fails)
+            msg = "校准失败, 未写入补偿: " + "; ".join(fails)
             self._emit("calib_failed", {"message": msg, "reasons": fails,
                                         "rows": summary})
             raise Exception(msg + " —— 测试已停止")
@@ -1778,7 +1759,8 @@ class TestEngine(threading.Thread):
             for idx, target in enumerate([p[1] for p in pts]):
                 if self._run_stop:
                     raise StopRun()
-                lim = limits[idx] if idx < len(limits) else tol
+                # 复测门限改用方案里的判定精度(±%), 校准容差已取消
+                lim = float(run.get("tolerance_pct", 5.0) or 5.0)
                 key = f"calib:rt{idx}"
                 self._emit_stage(
                     key, "", f"{label} 强制复测 · 目标 {target:.4g} N.m "
@@ -1822,7 +1804,7 @@ class TestEngine(threading.Thread):
         self._emit("calibration_result", result["calibration"])
         if retest_ok:
             self._log(f"扭矩校准通过并已写入补偿: Kp={kp:.6f} Kb={kb:+.6f}, "
-                      f"复测 {len(retest)} 点全部在 ±{tol:g}% 内")
+                      f"复测 {len(retest)} 点全部在判定精度 ±{float(run.get('tolerance_pct', 5.0) or 5.0):g}% 内")
 
     def _calibrate(self, run, target, parent):
         tol_abs = target * float(run.get("calib_tol_pct", 1.0)) / 100.0
@@ -2174,7 +2156,9 @@ class TestEngine(threading.Thread):
             if meter_nm is None:
                 online = self._meter_online_now()
                 if not online:
-                    self._wait_meter(run, target)
+                    # 老化阶段只短暂等一下, 不等满 6 秒, 保证测试节奏不被打断
+                    self._wait_meter(run, target,
+                                     6.0 if self._strict_meter else 2.0)
                     online = self._meter_online_now()
                 if self._strict_meter:
                     # 校准阶段某颗没读到峰值: 不弹框、不中止整套校准,
@@ -2185,12 +2169,17 @@ class TestEngine(threading.Thread):
                     self._log(f"提示: {reason}; 本颗不计入校准")
                     self._meter_down = not online
                 else:
-                    # 控制器数据正常但仪表没读到: 提示一次, 默认继续, 保证老化不中断
-                    if not self._meter_confirm(
-                            run, target,
-                            "仪表无读数(峰值可能未锁存或已被清零)" if online
-                            else "仪表连接中断", stage):
-                        raise StopRun()
+                    # 老化阶段: 仪表没读数/断线只做提示, 不弹模态框、不中断测试;
+                    # 仪表恢复连接后自动照常记录(不再需要人工确认)
+                    reason = ("仪表无读数(峰值可能未锁存或已被清零)" if online
+                              else "仪表连接中断")
+                    self._emit("meter_issue", {"target": target, "reason": reason,
+                                               "stage": stage})
+                    self._meter_down = not online
+                    if not self._meter_prompted:
+                        self._meter_prompted = True
+                        self._log(f"提示: {reason}; 老化测试继续运行, "
+                                  f"仪表恢复连接后照常记录本颗之后的扭矩")
             else:
                 self._meter_down = False      # 本颗读到仪表数据, 恢复正常等待时长
         ctrl_nm = None

@@ -4078,6 +4078,8 @@ class MainWindow(tk.Tk):
             return
         cur = wb.station or {}
         if cur.get("id") and self.station_by_id(cur.get("id")):
+            # 方案本身已存在: 用最新参数刷新工位手里的副本(方案被改过也能立刻生效)
+            self.refresh_station_consumers(cur.get("id"))
             self._sync_band(pid)
             return
         hits = self.stations_matching(models)
@@ -4091,6 +4093,28 @@ class MainWindow(tk.Tk):
         p = position or {}
         return [dict(s) for s in self.station_data.get("stations", [])
                 if s.get("position_id") == p.get("id")]
+
+    def refresh_station_consumers(self, sid):
+        """方案库保存后: 让正在使用该方案的工位立刻加载最新参数。
+
+        工位里保存的是方案的一个副本, 不同步会出现"方案已改, 但必须重新
+        点一次方案才生效"的现象。"""
+        st = self.station_by_id(sid)
+        if not st:
+            return
+        for pid, wb in self.workbenches.items():
+            if (wb.station or {}).get("id") != sid:
+                continue
+            wb.station = dict(st)
+            try:
+                wb.controller_tab._load_timed_from_station()
+            except Exception:
+                pass
+            if getattr(wb, "auto_tab", None) is not None:
+                try:
+                    wb.auto_tab.refresh_stations()
+                except Exception:
+                    pass
 
     # ---- 通讯地址占用检查(防止两个工位抢同一个串口/控制器) ----
     def meter_port_owner(self, pid, port):
