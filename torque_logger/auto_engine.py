@@ -160,6 +160,8 @@ class TestEngine(threading.Thread):
 
         self._run_cfg = None
         self._run_stop = False
+        self._run_active = False       # 是否真的在执行(用于识别"卡住的旧配置")
+        self._run_queued_at = 0.0
         self._stop = False
         self._paused = False          # 暂停标志: 安全点等待, 不打断进行中的拧紧
         self._writer = None
@@ -358,9 +360,19 @@ class TestEngine(threading.Thread):
             self._emit("resumed", {})
         elif cmd == "start_run":
             if self._run_cfg is not None:
-                self._log("已有测试正在运行")
-                self._emit("run_error", {"message": "已有测试正在运行", "run_id": self._rid})
-                return
+                # 上次启动若卡住(例如控制器当时没连上), 配置会一直挂着,
+                # 导致之后每次开始都被"已有测试正在运行"挡回去。这里自动清理。
+                stale = (not self._run_active and
+                         time.monotonic() - self._run_queued_at > 3.0)
+                if not stale:
+                    self._log("已有测试正在运行")
+                    self._emit("run_error", {"message": "已有测试正在运行",
+                                             "run_id": self._rid})
+                    return
+                self._log("发现未真正运行的旧测试配置, 已自动清理并重新开始")
+                self._run_cfg = None
+                self._run_active = False
+                self._run_stop = False
             if self._timed_cfg is not None or self._timed_active:
                 self._log("定时测试正在运行, 请先停止")
                 self._emit("run_error", {"message": "定时测试正在运行, 请先停止",
@@ -368,6 +380,7 @@ class TestEngine(threading.Thread):
                 return
             self._run_cfg = dict(args[0])
             self._run_stop = False
+            self._run_queued_at = time.monotonic()
             self._paused = False
             self._mock = bool(self._run_cfg.get("mock"))
             self._conn_cfg = dict(self._run_cfg["conn"])
@@ -1169,6 +1182,8 @@ class TestEngine(threading.Thread):
     def _execute_run(self):
         run = self._run_cfg
         self._run_stop = False
+        self._run_active = True
+        self._run_queued_at = time.monotonic()
         self._seq = 0
         self._rid = datetime.now().strftime("%Y%m%d_%H%M%S")
         model = run.get("model") or {}
@@ -1388,6 +1403,7 @@ class TestEngine(threading.Thread):
                     pass
             self._writer = None
             self._run_cfg = None
+            self._run_active = False
             self._run_stop = False
             self._current_target = None
             self._strict_meter = False

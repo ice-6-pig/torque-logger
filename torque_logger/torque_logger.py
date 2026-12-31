@@ -4630,6 +4630,8 @@ class MainWindow(tk.Tk):
         for pid, wb in self.workbenches.items():
             if (wb.station or {}).get("id") != sid:
                 continue
+            if wb.station == dict(st):
+                continue          # 方案没变化: 不做任何事(避免反复刷新)
             wb.station = dict(st)
             try:
                 wb.controller_tab._load_timed_from_station()
@@ -4637,7 +4639,9 @@ class MainWindow(tk.Tk):
                 pass
             if getattr(wb, "auto_tab", None) is not None:
                 try:
-                    wb.auto_tab.refresh_stations()
+                    # 只刷新界面数据, 不再向控制器发读取命令:
+                    # 否则"读参数 -> 回报 -> 再刷新"会形成死循环, 把测试启动卡死
+                    wb.auto_tab.refresh_stations(read_params=False)
                 except Exception:
                     pass
 

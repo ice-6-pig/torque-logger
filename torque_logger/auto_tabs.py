@@ -4871,7 +4871,9 @@ class AutoTestTab(ttk.Frame):
             self.btn_tbl.config(text="显示测量明细 ▼")
 
     # ---- 站台联动 ----
-    def refresh_stations(self):
+    def refresh_stations(self, read_params=True):
+        """重新载入方案数据; read_params=False 时不再向控制器发电批参数读取命令
+        (方案保存后的同步刷新只更新界面, 否则会和控制器回报形成死循环)"""
         self.data = self.app.station_data
         names = [s["name"] for s in self.data["stations"]]
         if self.cb_station is not None:
@@ -4888,7 +4890,7 @@ class AutoTestTab(ttk.Frame):
         if s:
             self.var_calib.set(bool(s.get("calib_enabled", True)))
             self._calib_user_set = False
-        self._station_changed()
+        self._station_changed(read_params)
 
     def set_station(self, station):
         """窗口内切换到另一个站台(仅未运行时); 返回是否切换成功"""
@@ -5008,7 +5010,7 @@ class AutoTestTab(ttk.Frame):
         self.wait_window(top)
         return result["idx"]
 
-    def _station_changed(self):
+    def _station_changed(self, read_params=True):
         s = self._station()
         if not s:
             return
@@ -5057,7 +5059,8 @@ class AutoTestTab(ttk.Frame):
         self.var_rev.set(f"反转时间: {float(s.get('auto_rev_s', 2)):g}s")
         if not self.var_cur_prio.get():
             self.var_cur_program.set(self._program_label())
-        self._read_screw_params(silent=True)
+        if read_params:
+            self._read_screw_params(silent=True)
 
     # ---- 电批参数读取 ----
     def _program_label(self):
