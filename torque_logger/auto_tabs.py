@@ -4792,7 +4792,7 @@ class AutoTestTab(ttk.Frame):
         bar_low.pack(fill="x", pady=(4, 0))
         self.btn_start = ttk.Button(bar_top, text="开始测试", command=self._start)
         self.btn_start.pack(side="right", padx=2)
-        self.btn_stop = ttk.Button(bar_top, text="停止测试", command=self._stop,
+        self.btn_stop = ttk.Button(bar_top, text="重新测试", command=self._stop,
                                    state="disabled")
         self.btn_stop.pack(side="right", padx=2)
         # 暂停: 在安全点(做完当前这颗拧紧/拧松)停住, 可随时继续
@@ -5566,10 +5566,10 @@ class AutoTestTab(ttk.Frame):
             pass
 
     def _stop(self):
-        """停止测试: 先输管理员密码确认; 确认后等本次拧紧+拧松结束再停,
+        """重新测试: 先输管理员密码确认; 确认后等本次拧紧+拧松结束再停,
         本次测试结束并把当前界面数据清空以便重测(已保存的测试记录不受影响)"""
         running = str(self.btn_start["state"]) == "disabled"
-        if not ask_admin(self, "停止测试" if running else "清空本次测试数据"):
+        if not ask_admin(self, "重新测试(结束本次测试)" if running else "清空本次测试数据"):
             return
         if running:
             self._stop_clear_pending = True
