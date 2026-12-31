@@ -277,6 +277,10 @@ class TestEngine(threading.Thread):
                     if now - self._last_connect_try > 2.0:
                         self._last_connect_try = now
                         self._try_connect()
+                        if self._run_cfg is not None and not self.connected:
+                            self._emit("progress", {"text":
+                                "正在连接控制器…(%d/%d)" % (
+                                    self._connect_attempts, MAX_CONNECT_ATTEMPTS)})
             if self._run_cfg is not None and not self.connected and self._run_stop:
                 self._emit("run_stopped", {"run_id": self._rid, "stopped": True})
                 self._log("测试已取消")
@@ -293,14 +297,23 @@ class TestEngine(threading.Thread):
                 self._log("Cmk 自动采集已取消")
                 self._run_stop = False
             if self.connected:
-                if self._run_cfg is not None:
-                    self._execute_run()
-                elif self._timed_cfg is not None:
-                    self._execute_timed()
-                elif self._cmk_cfg is not None:
-                    self._execute_cmk()
-                else:
-                    self._idle_poll()
+                try:
+                    if self._run_cfg is not None:
+                        self._execute_run()
+                    elif self._timed_cfg is not None:
+                        self._execute_timed()
+                    elif self._cmk_cfg is not None:
+                        self._execute_cmk()
+                    else:
+                        self._idle_poll()
+                except Exception as e:
+                    # 兜底: 任何未预料的异常都不能让引擎线程退出(否则界面会一直"启动中")
+                    self._log(f"测试执行异常: {e}")
+                    self._emit("run_error", {"message": f"测试执行异常: {e}",
+                                             "run_id": self._rid})
+                    self._run_cfg = None
+                    self._timed_cfg = None
+                    self._cmk_cfg = None
             time.sleep(0.02)
         self._close_client()
 
@@ -362,6 +375,15 @@ class TestEngine(threading.Thread):
             self._connect_attempts = 0
             if not self.connected:
                 self._try_connect()
+            # 控制器连不上就不要"一直启动中": 立刻给出明确提示
+            if not self.connected:
+                msg = ("控制器未连接, 无法开始测试。\n"
+                       "请先到「电批控制器」页连接控制器(检查网线/IP/串口), "
+                       "再回来开始测试。")
+                self._emit("run_error", {"message": msg, "run_id": ""})
+                self._log("控制器未连接, 启动失败")
+                self._run_cfg = None
+                self._run_stop = False
         elif cmd == "timed_start":
             if self._run_cfg is not None:
                 self._log("自动测试正在运行, 请先停止")
@@ -1181,6 +1203,7 @@ class TestEngine(threading.Thread):
         }
         self._writer = RunWriter(self._rid, meta)
         self._emit("run_start", dict(meta, run_id=self._rid, file=self._writer.path))
+        self._emit("progress", {"text": "正在准备控制器参数…"})
         self._log(f"自动化测试开始 [{run.get('mode_text')}] 站台={station.get('name')} "
                   f"型号={model.get('name')} 文件={self._writer.path}")
         result = {"run_id": self._rid, "mode": mode_text, "sequence": seq,

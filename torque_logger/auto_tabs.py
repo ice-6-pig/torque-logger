@@ -5208,6 +5208,16 @@ class AutoTestTab(ttk.Frame):
         """开始测试: 任何意外都在这里兜底弹出提示。
         (打包后没有控制台, 若异常发生在界面回调里, 用户只会看到"点了没反应")"""
         try:
+            # 测试引擎线程若已退出(异常等原因), 先重启, 否则命令永远没人处理,
+            # 界面会一直停在「启动中…」
+            eng = getattr(self.app, "engine", None)
+            if eng is not None and not eng.is_alive():
+                try:
+                    eng._stop = False
+                except Exception:
+                    pass
+                eng.start()
+                self.app._append_log("测试引擎线程未运行, 已自动重启")
             self._start_impl()
         except Exception as e:
             import traceback
@@ -5475,6 +5485,8 @@ class AutoTestTab(ttk.Frame):
         # 开始后直接跳到该工位的监测画面(单画面), 自动化窗口自动收起,
         # 测试继续在后台运行; 要停止/暂停再点该工位的「自动化测试」即可。
         self.after(300, self._jump_to_monitor)
+        # 15 秒还没任何进度(控制器/引擎无响应)就给出明确提示, 不再"一直启动中"
+        self.after(15000, self._start_watch)
         plan_txt = ""
         if plan:
             plan_txt = (" 校准({}) 点位={} 仪表满量程={:g}N.m".format(
@@ -5498,6 +5510,35 @@ class AutoTestTab(ttk.Frame):
             pass
         try:
             self.winfo_toplevel().withdraw()
+        except Exception:
+            pass
+
+    def _dlg_parent(self):
+        """弹框的父窗口: 自动化窗口收起时挂到主窗口, 保证提示框看得见"""
+        try:
+            top = self.winfo_toplevel()
+            if top.winfo_viewable():
+                return top
+        except Exception:
+            pass
+        return _app_root(self)
+
+    def _start_watch(self):
+        """开始后 15 秒仍停在「启动中」→ 说明控制器/引擎没响应, 明确提示"""
+        try:
+            if str(self.btn_start["state"]) != "disabled":
+                return
+            if not self.var_progress.get().startswith("启动中"):
+                return
+            self.var_progress.set("启动超时: 控制器/引擎无响应, 请检查连接后重新开始")
+            messagebox.showwarning(
+                "启动超时",
+                "已等待 15 秒仍未开始测试。请检查:\n"
+                "1) 控制器是否已连接(「电批控制器」页看连接状态)\n"
+                "2) 扭矩测试仪是否已连接\n"
+                "3) 方案型号与控制器当前型号是否一致\n\n"
+                "检查后重新点「开始测试」。",
+                parent=self._dlg_parent())
         except Exception:
             pass
 
@@ -5781,7 +5822,8 @@ class AutoTestTab(ttk.Frame):
             self._after_run_finished()
         elif kind == "run_error":
             self.var_progress.set("测试中止: " + data.get("message", ""))
-            messagebox.showerror("测试中止", data.get("message", ""))
+            messagebox.showerror("测试中止", data.get("message", ""),
+                                 parent=self._dlg_parent())
             self._set_idle()
         elif kind == "meter_missing":
             self.var_progress.set("仪表通讯中断, 最多等待数秒后继续…")
