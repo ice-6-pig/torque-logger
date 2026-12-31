@@ -4098,11 +4098,13 @@ class MonitorDetail(tk.Frame):
     这是「开始测试后自动跳转」的目标画面, 不再显示大量与测试无关的数据。"""
 
     def __init__(self, parent, pid, name, on_back=None, on_full=None,
-                 on_open=None):
+                 on_open=None, app=None):
         super().__init__(parent, bg=ui.CARD, highlightbackground=ui.BORDER,
                          highlightthickness=1)
         self.pid = pid
         self._on_open = on_open
+        self._on_back = on_back
+        self.app = app
         head = tk.Frame(self, bg=ui.CARD)
         head.pack(fill="x", padx=10, pady=(6, 0))
         self.lbl_dot = tk.Label(head, text="●", bg=ui.CARD, fg="#C3C8D2",
@@ -4114,6 +4116,25 @@ class MonitorDetail(tk.Frame):
         self.lbl_station = tk.Label(head, text="", bg=ui.CARD, fg=ui.MUTED,
                                     font=ui.FONT_S)
         self.lbl_station.pack(side="left", padx=(12, 0))
+        # 测试操作按钮: 开始测试后主窗口就在这一页, 暂停/停止/退出都在这里
+        self.btn_exit = tk.Button(head, text="退出测试", relief="flat", bd=0,
+                                  bg=ui.CARD, fg="#c62828", cursor="hand2",
+                                  activebackground="#ffebee",
+                                  font=("Microsoft YaHei UI", 9),
+                                  command=self._act_exit)
+        self.btn_exit.pack(side="right", padx=(10, 0))
+        self.btn_stop = tk.Button(head, text="停止测试", relief="flat", bd=0,
+                                  bg=ui.CARD, fg="#c62828", cursor="hand2",
+                                  activebackground="#ffebee",
+                                  font=("Microsoft YaHei UI", 9),
+                                  command=self._act_stop)
+        self.btn_stop.pack(side="right", padx=(10, 0))
+        self.btn_pause = tk.Button(head, text="暂停测试", relief="flat", bd=0,
+                                   bg=ui.CARD, fg="#0a66c2", cursor="hand2",
+                                   activebackground=ui.ACCENT_SOFT,
+                                   font=("Microsoft YaHei UI", 9),
+                                   command=self._act_pause)
+        self.btn_pause.pack(side="right", padx=(10, 0))
         tk.Button(head, text="进入工位", relief="flat", bd=0, bg=ui.CARD,
                   fg=ui.ACCENT, cursor="hand2", activebackground=ui.ACCENT_SOFT,
                   font=("Microsoft YaHei UI", 9),
@@ -4129,9 +4150,122 @@ class MonitorDetail(tk.Frame):
                  anchor="w", justify="left",
                  font=("Microsoft YaHei UI", 12, "bold")).pack(
             fill="x", padx=10, pady=(4, 0))
+        # 统计信息: 目标/均值/最大/最小/OK/NG
+        self.var_stats = tk.StringVar(value="")
+        tk.Label(self, textvariable=self.var_stats, bg=ui.CARD, fg=ui.MUTED,
+                 anchor="w", font=("Microsoft YaHei UI", 9)).pack(
+            fill="x", padx=10)
+        # 数据选择(勾选显示 扭矩/实测值/温度, 可任意单个或组合) + 曲线显示范围
+        bar1 = tk.Frame(self, bg=ui.CARD)
+        bar1.pack(fill="x", padx=10, pady=(4, 0))
+        tk.Label(bar1, text="显示数据:", bg=ui.CARD, fg=ui.TEXT,
+                 font=("Microsoft YaHei UI", 9)).pack(side="left")
+        self.var_show_ctrl = tk.BooleanVar(value=True)
+        self.var_show_meter = tk.BooleanVar(value=True)
+        self.var_show_temp = tk.BooleanVar(value=True)
+        for _txt, _var in (("扭矩", self.var_show_ctrl),
+                           ("实测值", self.var_show_meter),
+                           ("温度", self.var_show_temp)):
+            ttk.Checkbutton(bar1, text=_txt, variable=_var,
+                            command=self._apply_series).pack(side="left",
+                                                             padx=(8, 0))
+        tk.Label(bar1, text="    一屏(颗):", bg=ui.CARD, fg=ui.TEXT,
+                 font=("Microsoft YaHei UI", 9)).pack(side="left")
+        self.var_view_w = tk.StringVar(value="50")
+        ttk.Entry(bar1, textvariable=self.var_view_w, width=5).pack(
+            side="left", padx=(2, 6))
+        tk.Label(bar1, text="起始:", bg=ui.CARD, fg=ui.TEXT,
+                 font=("Microsoft YaHei UI", 9)).pack(side="left")
+        self.var_view_s = tk.StringVar(value="0")
+        ttk.Entry(bar1, textvariable=self.var_view_s, width=5).pack(
+            side="left", padx=(2, 6))
+        tk.Label(bar1, text="结束:", bg=ui.CARD, fg=ui.TEXT,
+                 font=("Microsoft YaHei UI", 9)).pack(side="left")
+        self.var_view_e = tk.StringVar(value="0")
+        ttk.Entry(bar1, textvariable=self.var_view_e, width=5).pack(
+            side="left", padx=(2, 6))
+        ttk.Button(bar1, text="应用", width=5,
+                   command=self._apply_view).pack(side="left", padx=(2, 4))
+        ttk.Button(bar1, text="显示全部", width=8,
+                   command=self._show_all).pack(side="left", padx=(0, 4))
+        ttk.Button(bar1, text="默认跟随", width=8,
+                   command=self._reset_view).pack(side="left")
         self.chart = auto_tabs.CompareChart(self, height=320)
         self.chart.pack(fill="both", expand=True, padx=6, pady=(2, 6))
         self._sig = None
+        self._apply_series()
+
+    # ---- 测试操作 ----
+    def _at(self):
+        try:
+            wb = (self.app.workbenches or {}).get(self.pid)
+        except Exception:
+            wb = None
+        return getattr(wb, "auto_tab", None)
+
+    def _act_pause(self):
+        at = self._at()
+        if at is not None:
+            try:
+                at._pause_toggle()
+            except Exception:
+                pass
+
+    def _act_stop(self):
+        at = self._at()
+        if at is not None:
+            try:
+                at._stop()
+            except Exception:
+                pass
+
+    def _act_exit(self):
+        """退出测试: 停止当前测试并回到分屏监测"""
+        self._act_stop()
+        if callable(self._on_back):
+            try:
+                self._on_back()
+            except Exception:
+                pass
+
+    # ---- 曲线显示范围 / 数据选择 ----
+    def _apply_series(self):
+        try:
+            self.chart.set_visible_series(meter=self.var_show_meter.get(),
+                                          ctrl=self.var_show_ctrl.get(),
+                                          temp=self.var_show_temp.get())
+        except Exception:
+            pass
+
+    def _apply_view(self):
+        def _i(var, default):
+            try:
+                return int(float(var.get().strip()))
+            except Exception:
+                return default
+        w = _i(self.var_view_w, 50)
+        if w <= 0:
+            w = 50
+            self.var_view_w.set("50")
+        self.chart.set_view(w, max(0, _i(self.var_view_s, 0)),
+                            max(0, _i(self.var_view_e, 0)))
+
+    def _show_all(self):
+        n = 0
+        try:
+            n = len([s for s in self.chart.samples if s.get("valid", True)])
+        except Exception:
+            pass
+        self.var_view_w.set(str(max(1, n)))
+        self.var_view_s.set("0")
+        self.var_view_e.set("0")
+        self._apply_view()
+
+    def _reset_view(self):
+        self.var_view_w.set("50")
+        self.var_view_s.set("0")
+        self.var_view_e.set("0")
+        self._apply_view()
 
     def update_state(self, wb, ov, running):
         self.lbl_name.configure(text=wb.wb_name)
@@ -4162,6 +4296,34 @@ class MonitorDetail(tk.Frame):
             self._sig = sig
             self.chart.set_samples(
                 samples, title=title or f"{wb.wb_name} · 等待开始测试")
+        # 统计信息
+        try:
+            vals = [s.get("meter_nm") if s.get("meter_nm") is not None
+                    else s.get("use_nm") for s in samples]
+            vals = [float(v) for v in vals if v is not None]
+            if vals:
+                ok = sum(1 for s in samples if s.get("judge") == "OK")
+                ng = len(samples) - ok
+                tgt = None
+                for s in reversed(samples):
+                    if s.get("target_nm"):
+                        tgt = float(s.get("target_nm"))
+                        break
+                self.var_stats.set(
+                    "目标 %s N·m · 均值 %.3f · 最大 %.3f · 最小 %.3f · OK %d / NG %d"
+                    % ("-" if tgt is None else f"{tgt:g}", sum(vals) / len(vals),
+                       max(vals), min(vals), ok, ng))
+            else:
+                self.var_stats.set("")
+        except Exception:
+            self.var_stats.set("")
+        # 测试进行中才允许暂停/停止
+        try:
+            st = "normal" if running else "disabled"
+            self.btn_pause.configure(state=st)
+            self.btn_stop.configure(state=st)
+        except Exception:
+            pass
 
 
 class MonitorWall(tk.Frame):
@@ -4274,7 +4436,9 @@ class MonitorWall(tk.Frame):
                 self.detail = MonitorDetail(
                     self.body, pid, wb.wb_name,
                     on_full=lambda p=pid: self.focus_full(p),
-                    on_open=self._open_station)
+                    on_open=self._open_station,
+                    app=self.app,
+                    on_back=lambda: self.set_mode(4))
                 self.detail.grid(row=0, column=0, sticky="nsew")
             else:
                 empty = tk.Frame(self.body, bg="#F4F6FA",
@@ -4295,6 +4459,10 @@ class MonitorWall(tk.Frame):
                         on_full=lambda p=pid: self.focus_full(p),
                         on_pick=self._on_pick)
                     tile.set_selected(pid == self.focus_pid)
+                    try:
+                        tile.spark.configure(height=self._spark_height())
+                    except Exception:
+                        pass
                     self.tiles[pid] = tile
                 else:
                     tile = tk.Frame(self.body, bg="#F4F6FA",
@@ -4430,6 +4598,24 @@ class MonitorWall(tk.Frame):
         except Exception:
             self._job = None
 
+    def _spark_points(self):
+        """分屏时每个画面保留多少个采样点: 4分屏20条, 6/9分屏10条"""
+        if self.mode == 4:
+            return 20
+        if self.mode >= 6:
+            return 10
+        return 40
+
+    def _spark_height(self):
+        """分屏越密, 走势区越矮"""
+        if self.mode == 4:
+            return 44
+        if self.mode == 6:
+            return 32
+        if self.mode >= 9:
+            return 26
+        return 52
+
     @staticmethod
     def _run_state(wb):
         """返回 (是否正在跑自动化测试, 进度文字)"""
@@ -4482,7 +4668,8 @@ class MonitorWall(tk.Frame):
                 v = None
             if v is not None:
                 hist.append(v)
-                del hist[:-60]
+                keep = self._spark_points()
+                del hist[:-keep]
             tile.update_state(wb.wb_name, ov, running, progress, judge, hist)
 
 

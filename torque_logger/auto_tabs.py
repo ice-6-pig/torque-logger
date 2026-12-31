@@ -1592,6 +1592,8 @@ class CompareChart(ttk.Frame):
         self.title = ""
         self._job = None
         self.show_temp = True
+        self.show_meter = True      # 测试仪实测值(柱状/折线)
+        self.show_ctrl = True       # 控制器显示扭矩(折线)
         self.view_width = 50
         self.view_start = 0
         self.view_end = 0
@@ -1606,6 +1608,16 @@ class CompareChart(ttk.Frame):
 
     def set_show_temp(self, show):
         self.show_temp = bool(show)
+        self._schedule()
+
+    def set_visible_series(self, meter=None, ctrl=None, temp=None):
+        """勾选要显示的数据: 测试仪实测值 / 控制器扭矩 / 温度, 可任意单个或组合"""
+        if meter is not None:
+            self.show_meter = bool(meter)
+        if ctrl is not None:
+            self.show_ctrl = bool(ctrl)
+        if temp is not None:
+            self.show_temp = bool(temp)
         self._schedule()
 
     def set_view(self, width, start, end):
@@ -1804,6 +1816,11 @@ class CompareChart(ttk.Frame):
         xs = [float(s.get("seq") or (s0 + i + 1)) for i, s in enumerate(window)]
         bars = [s.get("meter_nm") for s in window]
         line = [s.get("ctrl_nm") for s in window]
+        # 勾选控制: 没勾的数据整条不画(测试仪实测值 / 控制器扭矩)
+        if not self.show_meter:
+            bars = [None] * len(bars)
+        if not self.show_ctrl:
+            line = [None] * len(line)
         temps = [s.get("temp_c") for s in window]
         judges = [s.get("judge") for s in window]
         ng_types = [sample_ng_type(s) for s in window]
@@ -1844,9 +1861,11 @@ class CompareChart(ttk.Frame):
                     markeredgewidth=1.1, label="控制器显示扭矩")
         # 离线(控制器)段: 用灰色空心方块标出, 与仪表实测柱区分, 一眼看出哪段没有仪表
         cx = [x for x, s in zip(xs, window)
-              if (s.get("source") or "meter") == "ctrl" and s.get("use_nm") is not None]
+              if self.show_ctrl and (s.get("source") or "meter") == "ctrl"
+              and s.get("use_nm") is not None]
         cy = [s.get("use_nm") for s in window
-              if (s.get("source") or "meter") == "ctrl" and s.get("use_nm") is not None]
+              if self.show_ctrl and (s.get("source") or "meter") == "ctrl"
+              and s.get("use_nm") is not None]
         if cx:
             ax.plot(cx, cy, "s", color="#7a7a7a", markersize=6.0,
                     markerfacecolor="none", markeredgewidth=1.3,
