@@ -4540,6 +4540,7 @@ class AutoTestTab(ttk.Frame):
         self._last_prio_program = None
         self._retest_pending = False
         self._exit_pending = False
+        self._stop_clear_pending = False    # 点了停止: 结束后清空本次数据便于重测
         self._auto_rec_started = False
         self._chart_title = ""
         self._mode_text = FLOW_BOTH
@@ -5565,8 +5566,29 @@ class AutoTestTab(ttk.Frame):
             pass
 
     def _stop(self):
-        self.app.engine.send("stop_run")
-        self.var_progress.set("正在停止(等本次拧松完成)…")
+        """停止测试: 先输管理员密码确认; 确认后等本次拧紧+拧松结束再停,
+        本次测试结束并把当前界面数据清空以便重测(已保存的测试记录不受影响)"""
+        running = str(self.btn_start["state"]) == "disabled"
+        if not ask_admin(self, "停止测试" if running else "清空本次测试数据"):
+            return
+        if running:
+            self._stop_clear_pending = True
+            self.app.engine.send("stop_run")
+            self.var_progress.set("正在停止(等本次拧松完成)…")
+            self.btn_stop.config(state="disabled")
+        else:
+            self._clear_run_data()
+            self.run_file = ""
+            self.var_file.set("")
+            self._set_idle()
+            self.var_progress.set("已清空本次数据, 可直接重新开始")
+
+    def paused(self):
+        """是否处于暂停状态(暂停后按钮显示为开始/继续)"""
+        try:
+            return not str(self.btn_pause["text"]).startswith("暂停")
+        except Exception:
+            return False
 
     def _clear_run_data(self):
         """清除本次测试在界面上产生的数据(样品/明细/曲线/统计)"""
@@ -5583,6 +5605,14 @@ class AutoTestTab(ttk.Frame):
         self.var_progress.set("就绪")
 
     def _after_run_finished(self):
+        if self._stop_clear_pending:
+            # 停止测试: 本次测试算结束, 清空曲线/明细/统计以便重测
+            # (已经保存到「测试结果」的记录保持不动)
+            self._stop_clear_pending = False
+            self._clear_run_data()
+            self.run_file = ""
+            self.var_file.set("")
+            self.var_progress.set("已停止本次测试, 可直接重新开始")
         if self._exit_pending:
             self._exit_pending = False
             self._do_exit()
@@ -5595,7 +5625,8 @@ class AutoTestTab(ttk.Frame):
         if str(self.btn_pause["text"]).startswith("暂停"):
             eng.pause()
             self.btn_pause.config(text="继续测试")
-            self.var_progress.set("已暂停: 当前动作完成后停在安全点, 点「继续测试」恢复")
+            self.var_progress.set(
+                "已请求暂停: 等本次拧紧+拧松结束后停在安全点, 再点按钮继续")
             try:
                 self.app._append_log("自动化测试已暂停")
             except Exception:
@@ -5632,6 +5663,7 @@ class AutoTestTab(ttk.Frame):
         """清空本次测试数据并复位到就绪(关闭窗口/重新进入时调用)"""
         self._exit_pending = False
         self._retest_pending = False
+        self._stop_clear_pending = False
         self.stop_all_tests()
         self._clear_run_data()
         self.run_file = ""

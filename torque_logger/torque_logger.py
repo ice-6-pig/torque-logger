@@ -4140,10 +4140,6 @@ class MonitorDetail(tk.Frame):
                   font=("Microsoft YaHei UI", 9),
                   command=lambda: (on_open and on_open(pid))).pack(
             side="right", padx=(10, 0))
-        tk.Button(head, text="全屏", relief="flat", bd=0, bg=ui.CARD,
-                  fg=ui.ACCENT, cursor="hand2", activebackground=ui.ACCENT_SOFT,
-                  font=("Microsoft YaHei UI", 9), command=on_full).pack(
-            side="right")
         # 测试过程信息: 阶段 · 进度 · 已测颗数
         self.var_proc = tk.StringVar(value="等待开始测试…")
         tk.Label(self, textvariable=self.var_proc, bg=ui.CARD, fg=ui.WARN,
@@ -4205,11 +4201,21 @@ class MonitorDetail(tk.Frame):
 
     def _act_pause(self):
         at = self._at()
-        if at is not None:
+        if at is None:
+            # 还没打开过自动化页: 打开它(首次会要求录 SN), 在那里的「开始测试」启动
             try:
-                at._pause_toggle()
+                self.app.workbenches[self.pid].open_auto_test()
             except Exception:
                 pass
+            return
+        try:
+            running = str(at.btn_start["state"]) == "disabled"
+        except Exception:
+            running = False
+        if running:
+            at._pause_toggle()      # 暂停(等本次拧紧拧松结束) / 继续
+        else:
+            at._start()             # 没在跑: 按钮就是「开始测试」
 
     def _act_stop(self):
         at = self._at()
@@ -4317,11 +4323,13 @@ class MonitorDetail(tk.Frame):
                 self.var_stats.set("")
         except Exception:
             self.var_stats.set("")
-        # 测试进行中才允许暂停/停止
+        # 按钮: 运行中=暂停测试, 暂停或已停止=开始测试; 停止/退出始终可点
         try:
-            st = "normal" if running else "disabled"
-            self.btn_pause.configure(state=st)
-            self.btn_stop.configure(state=st)
+            paused = bool(running) and at is not None and at.paused()
+            self.btn_pause.configure(
+                text="暂停测试" if (running and not paused) else "开始测试",
+                state="normal")
+            self.btn_stop.configure(state="normal")
         except Exception:
             pass
 
@@ -4477,7 +4485,7 @@ class MonitorWall(tk.Frame):
         self.var_hint.set(f"共 {len(sts)} 个工位 · 当前 {self.mode} 画面"
                           + (" · 单击选中 / 双击进入工位"
                              if sts and self.mode != 1 else "")
-                          + (" · 暂停/停止请点工位页右上角「自动化测试」"
+                          + (" · 暂停/停止/退出请点画面上方按钮"
                              if sts and self.mode == 1 else ""))
         self._paint_mode_buttons()
         # 布局刚建好时画布还没有实际尺寸, 稍后再画一次走势, 避免出现空白区
