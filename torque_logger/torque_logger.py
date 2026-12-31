@@ -4215,7 +4215,7 @@ class MonitorDetail(tk.Frame):
         if running:
             at._pause_toggle()      # 暂停(等本次拧紧拧松结束) / 继续
         else:
-            at._start()             # 没在跑: 按钮就是「开始测试」
+            at._start()             # 没在跑: 按钮就是「重新测试」
 
     def _act_stop(self):
         at = self._at()
@@ -4323,11 +4323,11 @@ class MonitorDetail(tk.Frame):
                 self.var_stats.set("")
         except Exception:
             self.var_stats.set("")
-        # 按钮: 运行中=暂停测试, 暂停或已停止=开始测试; 停止/退出始终可点
+        # 按钮: 运行中=暂停测试, 暂停或已停止=重新测试(与自动化窗口的「开始测试」区分)
         try:
             paused = bool(running) and at is not None and at.paused()
             self.btn_pause.configure(
-                text="暂停测试" if (running and not paused) else "开始测试",
+                text="暂停测试" if (running and not paused) else "重新测试",
                 state="normal")
             self.btn_stop.configure(state="normal")
         except Exception:
